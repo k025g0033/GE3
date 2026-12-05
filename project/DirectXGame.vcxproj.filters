@@ -28,6 +28,15 @@
     <Filter Include="externals\imgui">
       <UniqueIdentifier>{6E13D073-D117-5AA9-8ECD-4282E1EF64C9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="engine\graphics">
+      <UniqueIdentifier>{5943A232-1B51-5052-8445-0CC48693C23F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="engine\graphics\sprite">
+      <UniqueIdentifier>{9B1A9820-2A55-57F7-BF1D-53CA083AFE97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="engine\graphics\texture">
+      <UniqueIdentifier>{8373E6DE-F358-5C3F-AD4B-61E6E5223828}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="application\main.cpp">
@@ -63,11 +72,17 @@
     <ClCompile Include="engine\base\DirectXCommon.cpp">
       <Filter>engine\base</Filter>
     </ClCompile>
-    <ClCompile Include="SpriteCommon.cpp" />
-    <ClCompile Include="Sprite.cpp" />
+    <ClCompile Include="engine\graphics\sprite\SpriteCommon.cpp">
+      <Filter>engine\graphics\sprite</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\graphics\sprite\Sprite.cpp">
+      <Filter>engine\graphics\sprite</Filter>
+    </ClCompile>
     <ClCompile Include="engine\utility\MathTypes.cpp" />
     <ClCompile Include="engine\utility\MathFunctions.cpp" />
-    <ClCompile Include="TextureManager.cpp" />
+    <ClCompile Include="engine\graphics\texture\TextureManager.cpp">
+      <Filter>engine\graphics\texture</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\shaders\Object3d.VS.hlsl">
@@ -111,11 +126,17 @@
     <ClInclude Include="engine\base\DirectXCommon.h">
       <Filter>engine\base</Filter>
     </ClInclude>
-    <ClInclude Include="SpriteCommon.h" />
-    <ClInclude Include="Sprite.h" />
+    <ClInclude Include="engine\graphics\sprite\SpriteCommon.h">
+      <Filter>engine\graphics\sprite</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\graphics\sprite\Sprite.h">
+      <Filter>engine\graphics\sprite</Filter>
+    </ClInclude>
     <ClInclude Include="engine\utility\MathTypes.h" />
     <ClInclude Include="engine\utility\MathFunctions.h" />
-    <ClInclude Include="TextureManager.h" />
+    <ClInclude Include="engine\graphics\texture\TextureManager.h">
+      <Filter>engine\graphics\texture</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="externals\imgui\LICENSE.txt">

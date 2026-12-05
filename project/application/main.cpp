@@ -1163,6 +1163,19 @@ namespace Game {
 				});
 			newSprite->SetSize({ 200.0f, 120.0f });
 
+			// 画像の左半分と右半分を交互に切り取る
+			const Vector2 imageSize = newSprite->GetTextureSize();
+
+			newSprite->SetTextureLeftTop({
+				(i % 2 == 0) ? 0.0f : imageSize.x * 0.5f,
+				0.0f
+				});
+
+			newSprite->SetTextureSize({
+				imageSize.x * 0.5f,
+				imageSize.y
+				});
+
 			sprites.push_back(newSprite);
 		}
 
