@@ -73,6 +73,34 @@ public: // メンバ関数
     const Vector2& GetSize() const { return size_; }
     void SetSize(const Vector2& size) { size_ = size; }
 
+    // アンカーポイントの取得と設定
+    const Vector2& GetAnchorPoint() const { return anchorPoint_; }
+    void SetAnchorPoint(const Vector2& anchorPoint) {
+        anchorPoint_ = anchorPoint;
+    }
+
+    // 左右反転の取得と設定
+    bool GetIsFlipX() const { return isFlipX_; }
+    void SetIsFlipX(bool isFlipX) { isFlipX_ = isFlipX; }
+
+    // 上下反転の取得と設定
+    bool GetIsFlipY() const { return isFlipY_; }
+    void SetIsFlipY(bool isFlipY) { isFlipY_ = isFlipY; }
+
+    // 切り取り開始位置の取得と設定（ピクセル単位）
+    const Vector2& GetTextureLeftTop() const {
+        return textureLeftTop_;
+    }
+    void SetTextureLeftTop(const Vector2& textureLeftTop) {
+        textureLeftTop_ = textureLeftTop;
+    }
+
+    // 切り取りサイズの取得と設定（ピクセル単位）
+    const Vector2& GetTextureSize() const { return textureSize_; }
+    void SetTextureSize(const Vector2& textureSize) {
+        textureSize_ = textureSize;
+    }
+
 private: // メンバ変数
     // 借用ポインタ。ここではdeleteしない
     SpriteCommon* spriteCommon_ = nullptr;
@@ -109,4 +137,23 @@ private: // メンバ変数
 
     // 使用するテクスチャ番号
     uint32_t textureIndex_ = 0;
+
+    // 画像全体のサイズを初期値にする
+    void AdjustTextureSize();
+
+    // 更新時にも書き込むための頂点データ
+    VertexData* vertexData_ = nullptr;
+
+    // 座標指定と回転の基準点
+    Vector2 anchorPoint_ = { 0.0f, 0.0f };
+
+    // 左右反転・上下反転
+    bool isFlipX_ = false;
+    bool isFlipY_ = false;
+
+    // テクスチャの切り取り開始位置
+    Vector2 textureLeftTop_ = { 0.0f, 0.0f };
+
+    // テクスチャの切り取りサイズ
+    Vector2 textureSize_ = { 0.0f, 0.0f };
 };

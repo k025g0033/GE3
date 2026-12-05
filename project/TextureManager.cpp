@@ -162,3 +162,11 @@ void TextureManager::SetDescriptorHeap(
 
     commandList->SetDescriptorHeaps(1, heaps);
 }
+
+// テクスチャの情報を取得
+const DirectX::TexMetadata& TextureManager::GetMetaData(
+    uint32_t textureIndex) const {
+
+    assert(textureIndex < textureDatas_.size());
+    return textureDatas_[textureIndex].metadata;
+}
