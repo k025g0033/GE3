@@ -1617,6 +1617,16 @@ namespace Game {
 			commandList,
 			sphereTexture,
 			DirectionalLight::GetGPUVirtualAddress());
+		// スプライト共通の描画設定
+		spriteCommon->SetupDraw();
+
+		// 現在共有しているシェーダーの光源設定を再設定
+		// ルートシグネチャを切り替えたため必要
+		commandList->SetGraphicsRootConstantBufferView(
+			3, DirectionalLight::GetGPUVirtualAddress());
+
+		// 旧スプライトの描画
+		// 個別処理の移植が終わるまでは残す
 		LegacySprite::Draw(
 			commandList,
 			TextureManager::GetGPUHandle(uvCheckerTexture));
