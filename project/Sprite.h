@@ -3,6 +3,7 @@
 #include "MathTypes.h"
 #include <d3d12.h>
 #include <wrl.h>
+#include <string>
 
 // 前方宣言
 class SpriteCommon;
@@ -34,15 +35,15 @@ public: // データ型
 
 public: // メンバ関数
     // 初期化
-    void Initialize(SpriteCommon* spriteCommon);
+    void Initialize(
+        SpriteCommon* spriteCommon,
+        const std::string& textureFilePath);
 
     // 更新
     void Update(float screenWidth, float screenHeight);
 
     // 描画
-    void Draw(
-        ID3D12GraphicsCommandList* commandList,
-        D3D12_GPU_DESCRIPTOR_HANDLE textureHandle);
+    void Draw(ID3D12GraphicsCommandList* commandList);
 
     // 初期状態に戻す
     void Reset();
@@ -105,4 +106,7 @@ private: // メンバ変数
 
     // スプライトの表示サイズ
     Vector2 size_ = { 640.0f, 360.0f };
+
+    // 使用するテクスチャ番号
+    uint32_t textureIndex_ = 0;
 };

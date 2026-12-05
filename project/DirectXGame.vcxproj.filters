@@ -67,6 +67,7 @@
     <ClCompile Include="Sprite.cpp" />
     <ClCompile Include="engine\utility\MathTypes.cpp" />
     <ClCompile Include="engine\utility\MathFunctions.cpp" />
+    <ClCompile Include="TextureManager.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\shaders\Object3d.VS.hlsl">
@@ -114,6 +115,7 @@
     <ClInclude Include="Sprite.h" />
     <ClInclude Include="engine\utility\MathTypes.h" />
     <ClInclude Include="engine\utility\MathFunctions.h" />
+    <ClInclude Include="TextureManager.h" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="externals\imgui\LICENSE.txt">

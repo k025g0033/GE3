@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "WinApp.h"
 #include <dxcapi.h>
 
@@ -40,10 +40,11 @@ public:
     // 0番のSRVはImGui用。テクスチャは1番以降を使う。
     ID3D12DescriptorHeap* GetSrvDescriptorHeap() const { return srvDescriptorHeap_.Get(); }
 
-
-
     D3D12_CPU_DESCRIPTOR_HANDLE GetSRVCPUDescriptorHandle(uint32_t index) const;
     D3D12_GPU_DESCRIPTOR_HANDLE GetSRVGPUDescriptorHandle(uint32_t index) const;
+
+    // SRVの最大数（0番はImGui用）
+    static constexpr uint32_t kMaxSRVCount = 512;
 
 private:
     // FPS固定の初期化と、毎フレームの待機。

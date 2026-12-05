@@ -3,11 +3,14 @@
 #include "DirectXCommon.h"
 #include "MathFunctions.h"
 #include <cassert>
+#include "TextureManager.h"
 
 using namespace MathFunctions;
 
 // スプライトの初期化
-void Sprite::Initialize(SpriteCommon* spriteCommon) {
+void Sprite::Initialize(
+	SpriteCommon* spriteCommon,
+	const std::string& textureFilePath) {
     assert(spriteCommon);
 
     // 借りてきた共通部を記録
@@ -98,6 +101,11 @@ void Sprite::Initialize(SpriteCommon* spriteCommon) {
 	assert(SUCCEEDED(hr));
 
 	Reset();
+
+	// 読み込み済みテクスチャの番号を記録
+textureIndex_ =
+    TextureManager::GetInstance()->GetTextureIndexByFilePath(
+        textureFilePath);
 }
 
 // 更新
@@ -124,9 +132,7 @@ void Sprite::Update(float screenWidth, float screenHeight) {
 }
 
 // 描画
-void Sprite::Draw(
-	ID3D12GraphicsCommandList* commandList,
-	D3D12_GPU_DESCRIPTOR_HANDLE textureHandle) {
+void Sprite::Draw(ID3D12GraphicsCommandList* commandList) {
 	commandList->SetGraphicsRootConstantBufferView(
 		0, materialResource_->GetGPUVirtualAddress());
 	commandList->IASetVertexBuffers(
@@ -135,8 +141,11 @@ void Sprite::Draw(
 		&indexBufferView_);
 	commandList->SetGraphicsRootConstantBufferView(
 		1, transformationResource_->GetGPUVirtualAddress());
+	// このスプライトが使用するテクスチャを設定
 	commandList->SetGraphicsRootDescriptorTable(
-		2, textureHandle);
+		2,
+		TextureManager::GetInstance()->GetSrvHandleGPU(
+			textureIndex_));
 	commandList->DrawIndexedInstanced(
 		6, 1, 0, 0, 0);
 }
