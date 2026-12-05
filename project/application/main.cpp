@@ -43,6 +43,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "Sprite.h"
 #include "MathTypes.h"
 #include "MathFunctions.h"
+#include "TextureManager.h"
 
 // このcpp内で数学関数を短い名前で使う
 using namespace MathFunctions;
@@ -559,96 +560,96 @@ namespace Object3dCommon {
 // ============================================================================
 // 8. テクスチャの読み込みと転送
 // ============================================================================
-namespace TextureManager {
-	// 使用するデータと関数の宣言
-    DirectXCommon* dxCommon_ = nullptr;
-
-	using TextureHandle = uint32_t;
-
-	void Initialize(DirectXCommon* dxCommon);
-	TextureHandle Load(const std::string& filePath);
-	void ReleaseUploadResources();
-	void Finalize();
-	void SetDescriptorHeap(ID3D12GraphicsCommandList* commandList);
-
-	D3D12_GPU_DESCRIPTOR_HANDLE GetGPUHandle(TextureHandle handle);
-
-
-	struct TextureData {
-		Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-		Microsoft::WRL::ComPtr<ID3D12Resource> uploadResource;
-		D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{};
-	};
-
-	ID3D12Device* device_ = nullptr;
-	ID3D12GraphicsCommandList* commandList_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap_;
-	std::vector<TextureData> textures_;
-
-	ID3D12DescriptorHeap* GetDescriptorHeap() {
-		return srvDescriptorHeap_.Get();
-	}
-
-	// 処理の実装
-
-
-	void Initialize(DirectXCommon* dxCommon) {
-		dxCommon_ = dxCommon;
-        device_ = dxCommon->GetDevice();
-		commandList_ = dxCommon->GetCommandList();
-		srvDescriptorHeap_ = dxCommon->GetSrvDescriptorHeap();
-		textures_.resize(1); // 0番はImGui用に予約する。
-	}
-
-	TextureHandle Load(
-		const std::string& filePath) {
-        DirectX::ScratchImage mipImages = DirectXCommon::LoadTexture(filePath);
-
-		TextureData texture;
-		texture.resource = dxCommon_->CreateTextureResource(mipImages.GetMetadata());
-        texture.uploadResource = dxCommon_->UploadTextureData(texture.resource, mipImages);
-
-		const TextureHandle handle = static_cast<TextureHandle>(textures_.size());
-		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = dxCommon_->GetSRVCPUDescriptorHandle(handle);
-        texture.gpuHandle = dxCommon_->GetSRVGPUDescriptorHandle(handle);
-		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-		srvDesc.Format = mipImages.GetMetadata().format;
-		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-		srvDesc.Texture2D.MipLevels =
-			static_cast<UINT>(mipImages.GetMetadata().mipLevels);
-		device_->CreateShaderResourceView(
-			texture.resource.Get(), &srvDesc, cpuHandle);
-		textures_.push_back(std::move(texture));
-		return handle;
-	}
-
-	void ReleaseUploadResources() {
-		for (auto& texture : textures_) {
-			texture.uploadResource.Reset();
-		}
-	}
-
-	void Finalize() {
-		textures_.clear();
-		srvDescriptorHeap_.Reset();
-		commandList_ = nullptr;
-		device_ = nullptr;
-	}
-
-	void SetDescriptorHeap(
-		ID3D12GraphicsCommandList* commandList) {
-		ID3D12DescriptorHeap* heaps[] = { srvDescriptorHeap_.Get() };
-		commandList->SetDescriptorHeaps(1, heaps);
-	}
-
-	D3D12_GPU_DESCRIPTOR_HANDLE GetGPUHandle(
-		TextureHandle handle) {
-		assert(handle > 0 && handle < textures_.size());
-		return textures_[handle].gpuHandle;
-	}
-
-} // namespace TextureManager
+//namespace TextureManager {
+//	// 使用するデータと関数の宣言
+//    DirectXCommon* dxCommon_ = nullptr;
+//
+//	using TextureHandle = uint32_t;
+//
+//	void Initialize(DirectXCommon* dxCommon);
+//	TextureHandle Load(const std::string& filePath);
+//	void ReleaseUploadResources();
+//	void Finalize();
+//	void SetDescriptorHeap(ID3D12GraphicsCommandList* commandList);
+//
+//	D3D12_GPU_DESCRIPTOR_HANDLE GetGPUHandle(TextureHandle handle);
+//
+//
+//	struct TextureData {
+//		Microsoft::WRL::ComPtr<ID3D12Resource> resource;
+//		Microsoft::WRL::ComPtr<ID3D12Resource> uploadResource;
+//		D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{};
+//	};
+//
+//	ID3D12Device* device_ = nullptr;
+//	ID3D12GraphicsCommandList* commandList_ = nullptr;
+//	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap_;
+//	std::vector<TextureData> textures_;
+//
+//	ID3D12DescriptorHeap* GetDescriptorHeap() {
+//		return srvDescriptorHeap_.Get();
+//	}
+//
+//	// 処理の実装
+//
+//
+//	void Initialize(DirectXCommon* dxCommon) {
+//		dxCommon_ = dxCommon;
+//        device_ = dxCommon->GetDevice();
+//		commandList_ = dxCommon->GetCommandList();
+//		srvDescriptorHeap_ = dxCommon->GetSrvDescriptorHeap();
+//		textures_.resize(1); // 0番はImGui用に予約する。
+//	}
+//
+//	TextureHandle Load(
+//		const std::string& filePath) {
+//        DirectX::ScratchImage mipImages = DirectXCommon::LoadTexture(filePath);
+//
+//		TextureData texture;
+//		texture.resource = dxCommon_->CreateTextureResource(mipImages.GetMetadata());
+//        texture.uploadResource = dxCommon_->UploadTextureData(texture.resource, mipImages);
+//
+//		const TextureHandle handle = static_cast<TextureHandle>(textures_.size());
+//		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = dxCommon_->GetSRVCPUDescriptorHandle(handle);
+//        texture.gpuHandle = dxCommon_->GetSRVGPUDescriptorHandle(handle);
+//		D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+//		srvDesc.Format = mipImages.GetMetadata().format;
+//		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+//		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+//		srvDesc.Texture2D.MipLevels =
+//			static_cast<UINT>(mipImages.GetMetadata().mipLevels);
+//		device_->CreateShaderResourceView(
+//			texture.resource.Get(), &srvDesc, cpuHandle);
+//		textures_.push_back(std::move(texture));
+//		return handle;
+//	}
+//
+//	void ReleaseUploadResources() {
+//		for (auto& texture : textures_) {
+//			texture.uploadResource.Reset();
+//		}
+//	}
+//
+//	void Finalize() {
+//		textures_.clear();
+//		srvDescriptorHeap_.Reset();
+//		commandList_ = nullptr;
+//		device_ = nullptr;
+//	}
+//
+//	void SetDescriptorHeap(
+//		ID3D12GraphicsCommandList* commandList) {
+//		ID3D12DescriptorHeap* heaps[] = { srvDescriptorHeap_.Get() };
+//		commandList->SetDescriptorHeaps(1, heaps);
+//	}
+//
+//	D3D12_GPU_DESCRIPTOR_HANDLE GetGPUHandle(
+//		TextureHandle handle) {
+//		assert(handle > 0 && handle < textures_.size());
+//		return textures_[handle].gpuHandle;
+//	}
+//
+//} // namespace TextureManager
 
 // ============================================================================
 // 9. 3Dモデルの読み込み・更新・描画
@@ -1064,7 +1065,6 @@ namespace Game {
 		// 描画リソース → 入力 → DirectX → ウィンドウの順で破棄する。
 		DirectionalLight::Finalize();
 		Object3d::Finalize();
-		TextureManager::Finalize();
 	
 		Object3dCommon::Finalize();
 
@@ -1079,6 +1079,9 @@ namespace Game {
 		// スプライト共通部の解放
 		delete spriteCommon;
 		spriteCommon = nullptr;
+
+		// テクスチャマネージャの終了
+		TextureManager::Finalize();
 
 		// DirectX基盤の終了
 		dxCommon->Finalize();
@@ -1111,10 +1114,47 @@ namespace Game {
 		spriteCommon = new SpriteCommon();
 		spriteCommon->Initialize(dxCommon);
 
+		// XAudioエンジンのインスタンスを生成
+		Audio::Initialize();
+		// マスターボイスはAudio::Initialize内で生成済み。
+
+		// 音声データを読み込む
+		soundData =
+			Audio::LoadWave("Resources/fanfare.wav");
+		Object3dCommon::Initialize(dxCommon);
+		// テクスチャマネージャの初期化
+		TextureManager::GetInstance()->Initialize(dxCommon);
+		Object3d::Initialize(dxCommon);
+		
+		DirectionalLight::Initialize(dxCommon);
+		DebugCamera::Initialize();
+
+		// スプライトと3Dモデルで使用する画像を読み込む
+		TextureManager* textureManager = TextureManager::GetInstance();
+
+		textureManager->LoadTexture("Resources/uvChecker.png");
+		textureManager->LoadTexture("Resources/monsterBall.png");
+		textureManager->LoadTexture(Object3d::GetTextureFilePath());
+
+		// 3Dモデルの描画で使用するテクスチャ番号
+		uvCheckerTexture =
+			textureManager->GetTextureIndexByFilePath(
+				"Resources/uvChecker.png");
+
+		monsterBallTexture =
+			textureManager->GetTextureIndexByFilePath(
+				Object3d::GetTextureFilePath());
+
 		// 新しいスプライトクラスの生成と初期化
 		for (uint32_t i = 0; i < 5; ++i) {
+			// 偶数番目と奇数番目で画像を使い分ける
+			const std::string textureFilePath =
+				(i % 2 == 0)
+				? "Resources/uvChecker.png"
+				: "Resources/monsterBall.png";
+
 			Sprite* newSprite = new Sprite();
-			newSprite->Initialize(spriteCommon);
+			newSprite->Initialize(spriteCommon, textureFilePath);
 
 			// 重ならないように配置
 			newSprite->SetPosition({
@@ -1129,27 +1169,11 @@ namespace Game {
 		// ImGuiでは先頭のスプライトを操作
 		sprite = sprites.front();
 
-		// XAudioエンジンのインスタンスを生成
-		Audio::Initialize();
-		// マスターボイスはAudio::Initialize内で生成済み。
-
-		// 音声データを読み込む
-		soundData =
-			Audio::LoadWave("Resources/fanfare.wav");
-		Object3dCommon::Initialize(dxCommon);
-		TextureManager::Initialize(dxCommon);
-		Object3d::Initialize(dxCommon);
-		
-		DirectionalLight::Initialize(dxCommon);
-		DebugCamera::Initialize();
-
-		uvCheckerTexture =
-			TextureManager::Load("Resources/uvChecker.png");
-		monsterBallTexture =
-			TextureManager::Load(Object3d::GetTextureFilePath());
+		// 転送コマンドを実行し、GPUの完了を待つ
 		dxCommon->ExecuteCommandListAndWait();
-		TextureManager::ReleaseUploadResources();
 
+		// 転送完了後に中間リソースを解放
+		TextureManager::GetInstance()->ReleaseUploadResources();
 
 	}
 
@@ -1309,10 +1333,11 @@ namespace Game {
 		dxCommon->PreDraw();
 		Object3dCommon::SetupDraw(commandList);
 
-		const auto sphereTexture = TextureManager::GetGPUHandle(
-			useMonsterBall
-			? monsterBallTexture
-			: uvCheckerTexture);
+		const auto sphereTexture =
+			TextureManager::GetInstance()->GetSrvHandleGPU(
+				useMonsterBall
+				? monsterBallTexture
+				: uvCheckerTexture);
 		Object3d::Draw(
 			commandList,
 			sphereTexture,
@@ -1325,11 +1350,9 @@ namespace Game {
 			3, DirectionalLight::GetGPUVirtualAddress());
 
 		// スプライト1枚を描画
-		// 管理している全スプライトを描画
+// 管理している全スプライトを描画
 		for (Sprite* currentSprite : sprites) {
-			currentSprite->Draw(
-				commandList,
-				TextureManager::GetGPUHandle(uvCheckerTexture));
+			currentSprite->Draw(commandList);
 		}
 
 #ifdef USE_IMGUI
