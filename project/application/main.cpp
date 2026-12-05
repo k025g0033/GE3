@@ -39,6 +39,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "D3DResourceLeakChecker.h"
 #include "Logger.h"
 #include "StringUtility.h"
+#include "SpriteCommon.h"
+#include "Sprite.h"
 
 // ============================================================================
 // 1. 描画に使うデータ構造と行列計算
@@ -1159,7 +1161,7 @@ namespace Object3d {
 // ============================================================================
 // 10. 2Dスプライトの更新と描画
 // ============================================================================
-namespace Sprite {
+namespace LegacySprite {
 	// 使用するデータと関数の宣言
     DirectXCommon* dxCommon_ = nullptr;
 
@@ -1300,7 +1302,7 @@ namespace Sprite {
 		transformationResource_.Reset();
 	}
 
-} // namespace Sprite
+} // namespace LegacySprite
 
 // ============================================================================
 // 11. 平行光源の設定
@@ -1357,6 +1359,11 @@ namespace Game {
 
 	Audio::SoundData soundData{};
 
+	// スプライト共通部
+	SpriteCommon* spriteCommon = nullptr;
+
+	// スプライト1枚分
+	Sprite* sprite = nullptr;
 
 	TextureManager::TextureHandle uvCheckerTexture = 0;
 	TextureManager::TextureHandle monsterBallTexture = 0;
@@ -1389,10 +1396,20 @@ namespace Game {
 		Finalize();
 		// 描画リソース → 入力 → DirectX → ウィンドウの順で破棄する。
 		DirectionalLight::Finalize();
-		Sprite::Finalize();
+		LegacySprite::Finalize();
 		Object3d::Finalize();
 		TextureManager::Finalize();
+	
 		Object3dCommon::Finalize();
+		// スプライトの解放
+		delete sprite;
+		sprite = nullptr;
+
+		// スプライト共通部の解放
+		delete spriteCommon;
+		spriteCommon = nullptr;
+
+		// DirectX基盤の終了
 		dxCommon->Finalize();
         delete dxCommon;
         dxCommon = nullptr;
@@ -1416,8 +1433,12 @@ namespace Game {
 		input->Initialize(winApp);
 		dxCommon = new DirectXCommon();
 
-        dxCommon->Initialize(winApp);
+		// DirectX基盤の初期化
+		dxCommon->Initialize(winApp);
 
+		// スプライト共通部の生成と初期化
+		spriteCommon = new SpriteCommon();
+		spriteCommon->Initialize(dxCommon);
 
 		// XAudioエンジンのインスタンスを生成
 		Audio::Initialize();
@@ -1429,7 +1450,15 @@ namespace Game {
 		Object3dCommon::Initialize(dxCommon);
 		TextureManager::Initialize(dxCommon);
 		Object3d::Initialize(dxCommon);
-		Sprite::Initialize(dxCommon);
+		
+		// 新しいスプライトクラスの生成と初期化
+		sprite = new Sprite();
+		sprite->Initialize(spriteCommon);
+
+		// 旧スプライトの初期化
+		// 描画処理の移植が終わるまでは残す
+		LegacySprite::Initialize(dxCommon);
+		
 		DirectionalLight::Initialize(dxCommon);
 		DebugCamera::Initialize();
 
@@ -1496,30 +1525,30 @@ namespace Game {
 		if (ImGui::CollapsingHeader("Sprite")) {
 			ImGui::DragFloat3(
 				"Translate##Sprite",
-				&Sprite::GetTransform().translate.x,
+				&LegacySprite::GetTransform().translate.x,
 				1.0f);
 			ImGui::ColorEdit4(
 				"Color##Sprite",
-				&Sprite::GetMaterial().color.x);
+				&LegacySprite::GetMaterial().color.x);
 			ImGui::DragFloat2(
 				"UV Translate##Sprite",
-				&Sprite::GetUVTransform().translate.x,
+				&LegacySprite::GetUVTransform().translate.x,
 				0.01f,
 				-10.0f,
 				10.0f);
 			ImGui::DragFloat2(
 				"UV Scale##Sprite",
-				&Sprite::GetUVTransform().scale.x,
+				&LegacySprite::GetUVTransform().scale.x,
 				0.01f,
 				-10.0f,
 				10.0f);
 			ImGui::SliderAngle(
 				"UV Rotate##Sprite",
-				&Sprite::GetUVTransform().rotate.z);
+				&LegacySprite::GetUVTransform().rotate.z);
 			bool lighting =
-				Sprite::GetMaterial().enableLighting != 0;
+				LegacySprite::GetMaterial().enableLighting != 0;
 			if (ImGui::Checkbox("Enable Lighting##Sprite", &lighting)) {
-				Sprite::GetMaterial().enableLighting = lighting ? 1 : 0;
+				LegacySprite::GetMaterial().enableLighting = lighting ? 1 : 0;
 			}
 		}
 
@@ -1545,7 +1574,7 @@ namespace Game {
 
 		if (ImGui::Button("Reset")) {
 			Object3d::Reset();
-			Sprite::Reset();
+			LegacySprite::Reset();
 			DirectionalLight::Reset();
 		}
 		ImGui::End();
@@ -1568,7 +1597,7 @@ namespace Game {
 				DebugCamera::GetProjectionMatrix())
 			: Multiply(viewMatrix, projectionMatrix);
 		Object3d::Update(viewProjectionMatrix);
-		Sprite::Update(
+		LegacySprite::Update(
 			static_cast<float>(WinApp::kClientWidth),
 			static_cast<float>(WinApp::kClientHeight));
 	}
@@ -1588,7 +1617,7 @@ namespace Game {
 			commandList,
 			sphereTexture,
 			DirectionalLight::GetGPUVirtualAddress());
-		Sprite::Draw(
+		LegacySprite::Draw(
 			commandList,
 			TextureManager::GetGPUHandle(uvCheckerTexture));
 
