@@ -24,47 +24,47 @@ void Sprite::Initialize(
 	vertexBufferView_.SizeInBytes = sizeof(VertexData) * 6;
 	vertexBufferView_.StrideInBytes = sizeof(VertexData);
 
-	VertexData* vertices = nullptr;
+	// 頂点データを更新時にも書き換えられるように保持
 	HRESULT hr = vertexResource_->Map(
-		0, nullptr, reinterpret_cast<void**>(&vertices));
+		0, nullptr, reinterpret_cast<void**>(&vertexData_));
 	assert(SUCCEEDED(hr));
 	// 左下
-	vertices[0] = {
+	vertexData_[0] = {
 		{0.0f, 1.0f, 0.0f, 1.0f},
 		{0.0f, 1.0f},
 		{0.0f, 0.0f, -1.0f}
 	};
 
 	// 左上
-	vertices[1] = {
+	vertexData_[1] = {
 		{0.0f, 0.0f, 0.0f, 1.0f},
 		{0.0f, 0.0f},
 		{0.0f, 0.0f, -1.0f}
 	};
 
 	// 右下
-	vertices[2] = {
+	vertexData_[2] = {
 		{1.0f, 1.0f, 0.0f, 1.0f},
 		{1.0f, 1.0f},
 		{0.0f, 0.0f, -1.0f}
 	};
 
 	// 左上
-	vertices[3] = {
+	vertexData_[3] = {
 		{0.0f, 0.0f, 0.0f, 1.0f},
 		{0.0f, 0.0f},
 		{0.0f, 0.0f, -1.0f}
 	};
 
 	// 右上
-	vertices[4] = {
+	vertexData_[4] = {
 		{1.0f, 0.0f, 0.0f, 1.0f},
 		{1.0f, 0.0f},
 		{0.0f, 0.0f, -1.0f}
 	};
 
 	// 右下
-	vertices[5] = {
+	vertexData_[5] = {
 		{1.0f, 1.0f, 0.0f, 1.0f},
 		{1.0f, 1.0f},
 		{0.0f, 0.0f, -1.0f}
@@ -100,16 +100,73 @@ void Sprite::Initialize(
 		0, nullptr, reinterpret_cast<void**>(&transformationData_));
 	assert(SUCCEEDED(hr));
 
-	Reset();
-
 	// 読み込み済みテクスチャの番号を記録
-textureIndex_ =
-    TextureManager::GetInstance()->GetTextureIndexByFilePath(
-        textureFilePath);
+	textureIndex_ =
+		TextureManager::GetInstance()->GetTextureIndexByFilePath(
+			textureFilePath);
+
+	// テクスチャ番号が決まってから初期状態を設定
+	Reset();
 }
 
 // 更新
 void Sprite::Update(float screenWidth, float screenHeight) {
+	
+	// アンカーポイントを基準に頂点座標を計算
+	float left = 0.0f - anchorPoint_.x;
+	float right = 1.0f - anchorPoint_.x;
+	float top = 0.0f - anchorPoint_.y;
+	float bottom = 1.0f - anchorPoint_.y;
+
+	// 左右反転
+	if (isFlipX_) {
+		left = -left;
+		right = -right;
+	}
+
+	// 上下反転
+	if (isFlipY_) {
+		top = -top;
+		bottom = -bottom;
+	}
+
+	// 頂点座標を更新
+	// 左下
+	vertexData_[0].position = { left, bottom, 0.0f, 1.0f };
+	// 左上
+	vertexData_[1].position = { left, top, 0.0f, 1.0f };
+	// 右下
+	vertexData_[2].position = { right, bottom, 0.0f, 1.0f };
+	// 左上
+	vertexData_[3].position = { left, top, 0.0f, 1.0f };
+	// 右上
+	vertexData_[4].position = { right, top, 0.0f, 1.0f };
+	// 右下
+	vertexData_[5].position = { right, bottom, 0.0f, 1.0f };
+
+	// 画像の幅・高さを取得
+	const auto& metadata =
+		TextureManager::GetInstance()->GetMetaData(textureIndex_);
+
+	const float textureWidth = static_cast<float>(metadata.width);
+	const float textureHeight = static_cast<float>(metadata.height);
+
+	// ピクセル単位の切り取り範囲を0～1のUV座標に変換
+	const float texLeft = textureLeftTop_.x / textureWidth;
+	const float texRight =
+		(textureLeftTop_.x + textureSize_.x) / textureWidth;
+	const float texTop = textureLeftTop_.y / textureHeight;
+	const float texBottom =
+		(textureLeftTop_.y + textureSize_.y) / textureHeight;
+
+	// テクスチャ座標を更新
+	vertexData_[0].texcoord = { texLeft, texBottom };
+	vertexData_[1].texcoord = { texLeft, texTop };
+	vertexData_[2].texcoord = { texRight, texBottom };
+	vertexData_[3].texcoord = { texLeft, texTop };
+	vertexData_[4].texcoord = { texRight, texTop };
+	vertexData_[5].texcoord = { texRight, texBottom };
+	
 	// スプライトの設定値を姿勢に反映
 	transform_.translate = { position_.x, position_.y, 0.0f };
 	transform_.rotate = { 0.0f, 0.0f, rotation_ };
@@ -155,7 +212,14 @@ void Sprite::Reset() {
 	// 座標・回転角・表示サイズを初期状態に戻す
 	position_ = { 0.0f, 0.0f };
 	rotation_ = 0.0f;
-	size_ = { 640.0f, 360.0f };
+	// 基準点・反転・切り取り範囲を初期状態に戻す
+	anchorPoint_ = { 0.0f, 0.0f };
+	isFlipX_ = false;
+	isFlipY_ = false;
+	textureLeftTop_ = { 0.0f, 0.0f };
+
+	// 画像全体を、画像本来のサイズで表示
+	AdjustTextureSize();
 	transform_ = {
 			{1.0f, 1.0f, 1.0f},
 			{0.0f, 0.0f, 0.0f},
@@ -172,3 +236,18 @@ void Sprite::Reset() {
 	transformationData_->WVP = MakeIdentity4x4();
 	transformationData_->World = MakeIdentity4x4();
 }
+
+// 画像全体のサイズを初期値にする
+void Sprite::AdjustTextureSize() {
+	const auto& metadata =
+		TextureManager::GetInstance()->GetMetaData(textureIndex_);
+
+	textureSize_ = {
+		static_cast<float>(metadata.width),
+		static_cast<float>(metadata.height)
+	};
+
+	// 表示サイズも画像本来のサイズに合わせる
+	size_ = textureSize_;
+}
+

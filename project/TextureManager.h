@@ -41,6 +41,9 @@ public:
     void SetDescriptorHeap(
         ID3D12GraphicsCommandList* commandList);
 
+    // テクスチャの情報を取得
+    const DirectX::TexMetadata& GetMetaData(uint32_t textureIndex) const;
+
 private:
     TextureManager() = default;
     ~TextureManager() = default;

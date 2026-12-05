@@ -1271,6 +1271,38 @@ namespace Game {
 			if (ImGui::Checkbox("Enable Lighting##Sprite", &lighting)) {
 				sprite->GetMaterial().enableLighting = lighting ? 1 : 0;
 			}
+			// アンカーポイント
+			Vector2 anchorPoint = sprite->GetAnchorPoint();
+			if (ImGui::SliderFloat2(
+				"Anchor Point##Sprite", &anchorPoint.x, 0.0f, 1.0f)) {
+				sprite->SetAnchorPoint(anchorPoint);
+			}
+
+			// 左右反転
+			bool isFlipX = sprite->GetIsFlipX();
+			if (ImGui::Checkbox("Flip X##Sprite", &isFlipX)) {
+				sprite->SetIsFlipX(isFlipX);
+			}
+
+			// 上下反転
+			bool isFlipY = sprite->GetIsFlipY();
+			if (ImGui::Checkbox("Flip Y##Sprite", &isFlipY)) {
+				sprite->SetIsFlipY(isFlipY);
+			}
+
+			// 切り取り開始位置
+			Vector2 textureLeftTop = sprite->GetTextureLeftTop();
+			if (ImGui::DragFloat2(
+				"Texture Left Top##Sprite", &textureLeftTop.x, 1.0f)) {
+				sprite->SetTextureLeftTop(textureLeftTop);
+			}
+
+			// 切り取りサイズ
+			Vector2 textureSize = sprite->GetTextureSize();
+			if (ImGui::DragFloat2(
+				"Texture Size##Sprite", &textureSize.x, 1.0f)) {
+				sprite->SetTextureSize(textureSize);
+			}
 		}
 
 		ImGui::Separator();
