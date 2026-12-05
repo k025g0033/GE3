@@ -25,12 +25,47 @@ void Sprite::Initialize(SpriteCommon* spriteCommon) {
 	HRESULT hr = vertexResource_->Map(
 		0, nullptr, reinterpret_cast<void**>(&vertices));
 	assert(SUCCEEDED(hr));
-	vertices[0] = { {0.0f, 360.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f} };
-	vertices[1] = { {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, -1.0f} };
-	vertices[2] = { {640.0f, 360.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f} };
-	vertices[3] = { {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, -1.0f} };
-	vertices[4] = { {640.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f} };
-	vertices[5] = { {640.0f, 360.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f} };
+	// 左下
+	vertices[0] = {
+		{0.0f, 1.0f, 0.0f, 1.0f},
+		{0.0f, 1.0f},
+		{0.0f, 0.0f, -1.0f}
+	};
+
+	// 左上
+	vertices[1] = {
+		{0.0f, 0.0f, 0.0f, 1.0f},
+		{0.0f, 0.0f},
+		{0.0f, 0.0f, -1.0f}
+	};
+
+	// 右下
+	vertices[2] = {
+		{1.0f, 1.0f, 0.0f, 1.0f},
+		{1.0f, 1.0f},
+		{0.0f, 0.0f, -1.0f}
+	};
+
+	// 左上
+	vertices[3] = {
+		{0.0f, 0.0f, 0.0f, 1.0f},
+		{0.0f, 0.0f},
+		{0.0f, 0.0f, -1.0f}
+	};
+
+	// 右上
+	vertices[4] = {
+		{1.0f, 0.0f, 0.0f, 1.0f},
+		{1.0f, 0.0f},
+		{0.0f, 0.0f, -1.0f}
+	};
+
+	// 右下
+	vertices[5] = {
+		{1.0f, 1.0f, 0.0f, 1.0f},
+		{1.0f, 1.0f},
+		{0.0f, 0.0f, -1.0f}
+	};
 
 	indexResource_ = dxCommon_->CreateBufferResource(sizeof(uint32_t) * 6);
 
@@ -67,6 +102,10 @@ void Sprite::Initialize(SpriteCommon* spriteCommon) {
 
 // 更新
 void Sprite::Update(float screenWidth, float screenHeight) {
+	// スプライトの設定値を姿勢に反映
+	transform_.translate = { position_.x, position_.y, 0.0f };
+	transform_.rotate = { 0.0f, 0.0f, rotation_ };
+	transform_.scale = { size_.x, size_.y, 1.0f };
 	const Matrix4x4 worldMatrix = MakeAffineMatrix(
 		transform_.scale, transform_.rotate, transform_.translate);
 	const Matrix4x4 projectionMatrix = MakeOrthographicMatrix(
@@ -104,6 +143,10 @@ void Sprite::Draw(
 
 // 初期状態に戻す
 void Sprite::Reset() {
+	// 座標・回転角・表示サイズを初期状態に戻す
+	position_ = { 0.0f, 0.0f };
+	rotation_ = 0.0f;
+	size_ = { 640.0f, 360.0f };
 	transform_ = {
 			{1.0f, 1.0f, 1.0f},
 			{0.0f, 0.0f, 0.0f},

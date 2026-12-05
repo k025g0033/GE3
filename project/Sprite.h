@@ -56,6 +56,22 @@ public: // メンバ関数
     // マテリアルを取得
     Material& GetMaterial() { return *materialData_; }
 
+    // 座標の取得と設定
+    const Vector2& GetPosition() const { return position_; }
+    void SetPosition(const Vector2& position) { position_ = position; }
+
+    // 回転角の取得と設定（ラジアン）
+    float GetRotation() const { return rotation_; }
+    void SetRotation(float rotation) { rotation_ = rotation; }
+
+    // 色の取得と設定
+    const Vector4& GetColor() const { return materialData_->color; }
+    void SetColor(const Vector4& color) { materialData_->color = color; }
+
+    // 表示サイズの取得と設定
+    const Vector2& GetSize() const { return size_; }
+    void SetSize(const Vector2& size) { size_ = size; }
+
 private: // メンバ変数
     // 借用ポインタ。ここではdeleteしない
     SpriteCommon* spriteCommon_ = nullptr;
@@ -80,4 +96,13 @@ private: // メンバ変数
     // 座標変換行列の定数バッファ
     Microsoft::WRL::ComPtr<ID3D12Resource> transformationResource_;
     TransformationMatrix* transformationData_ = nullptr;
+
+    // スプライトの座標
+    Vector2 position_ = { 0.0f, 0.0f };
+
+    // スプライトの回転角（ラジアン）
+    float rotation_ = 0.0f;
+
+    // スプライトの表示サイズ
+    Vector2 size_ = { 640.0f, 360.0f };
 };
