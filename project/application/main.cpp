@@ -1026,6 +1026,10 @@ namespace Game {
 	SpriteCommon* spriteCommon = nullptr;
 
 	// スプライト1枚分
+	// 複数枚のスプライトを管理
+	std::vector<Sprite*> sprites;
+
+	// 操作対象のスプライトを参照する借用ポインタ
 	Sprite* sprite = nullptr;
 
 	TextureManager::TextureHandle uvCheckerTexture = 0;
@@ -1063,8 +1067,13 @@ namespace Game {
 		TextureManager::Finalize();
 	
 		Object3dCommon::Finalize();
-		// スプライトの解放
-		delete sprite;
+
+		for (Sprite*& currentSprite : sprites) {
+			delete currentSprite;
+			currentSprite = nullptr;
+		}
+		sprites.clear();
+
 		sprite = nullptr;
 
 		// スプライト共通部の解放
@@ -1102,6 +1111,24 @@ namespace Game {
 		spriteCommon = new SpriteCommon();
 		spriteCommon->Initialize(dxCommon);
 
+		// 新しいスプライトクラスの生成と初期化
+		for (uint32_t i = 0; i < 5; ++i) {
+			Sprite* newSprite = new Sprite();
+			newSprite->Initialize(spriteCommon);
+
+			// 重ならないように配置
+			newSprite->SetPosition({
+				20.0f + 240.0f * static_cast<float>(i),
+				100.0f
+				});
+			newSprite->SetSize({ 200.0f, 120.0f });
+
+			sprites.push_back(newSprite);
+		}
+
+		// ImGuiでは先頭のスプライトを操作
+		sprite = sprites.front();
+
 		// XAudioエンジンのインスタンスを生成
 		Audio::Initialize();
 		// マスターボイスはAudio::Initialize内で生成済み。
@@ -1112,10 +1139,6 @@ namespace Game {
 		Object3dCommon::Initialize(dxCommon);
 		TextureManager::Initialize(dxCommon);
 		Object3d::Initialize(dxCommon);
-		
-		// 新しいスプライトクラスの生成と初期化
-		sprite = new Sprite();
-		sprite->Initialize(spriteCommon);
 		
 		DirectionalLight::Initialize(dxCommon);
 		DebugCamera::Initialize();
@@ -1181,13 +1204,29 @@ namespace Game {
 
 		ImGui::Separator();
 		if (ImGui::CollapsingHeader("Sprite")) {
-			ImGui::DragFloat3(
-				"Translate##Sprite",
-				&sprite->GetTransform().translate.x,
-				1.0f);
-			ImGui::ColorEdit4(
-				"Color##Sprite",
-				&sprite->GetMaterial().color.x);
+			// 座標の調整
+			Vector2 position = sprite->GetPosition();
+			if (ImGui::DragFloat2("Position##Sprite", &position.x, 1.0f)) {
+				sprite->SetPosition(position);
+			}
+
+			// 回転角の調整
+			float rotation = sprite->GetRotation();
+			if (ImGui::SliderAngle("Rotation##Sprite", &rotation)) {
+				sprite->SetRotation(rotation);
+			}
+
+			// 色の調整
+			Vector4 color = sprite->GetColor();
+			if (ImGui::ColorEdit4("Color##Sprite", &color.x)) {
+				sprite->SetColor(color);
+			}
+
+			// 表示サイズの調整
+			Vector2 size = sprite->GetSize();
+			if (ImGui::DragFloat2("Size##Sprite", &size.x, 1.0f)) {
+				sprite->SetSize(size);
+			}
 			ImGui::DragFloat2(
 				"UV Translate##Sprite",
 				&sprite->GetUVTransform().translate.x,
@@ -1255,9 +1294,12 @@ namespace Game {
 				DebugCamera::GetProjectionMatrix())
 			: Multiply(viewMatrix, projectionMatrix);
 		Object3d::Update(viewProjectionMatrix);
-		sprite->Update(
-			static_cast<float>(WinApp::kClientWidth),
-			static_cast<float>(WinApp::kClientHeight));
+		// 全スプライトを更新
+		for (Sprite* currentSprite : sprites) {
+			currentSprite->Update(
+				static_cast<float>(WinApp::kClientWidth),
+				static_cast<float>(WinApp::kClientHeight));
+		}
 	}
 
 	// 毎フレーム実行。3Dモデル → スプライト → ImGuiの順に描画する。
@@ -1283,9 +1325,12 @@ namespace Game {
 			3, DirectionalLight::GetGPUVirtualAddress());
 
 		// スプライト1枚を描画
-		sprite->Draw(
-			commandList,
-			TextureManager::GetGPUHandle(uvCheckerTexture));
+		// 管理している全スプライトを描画
+		for (Sprite* currentSprite : sprites) {
+			currentSprite->Draw(
+				commandList,
+				TextureManager::GetGPUHandle(uvCheckerTexture));
+		}
 
 #ifdef USE_IMGUI
 		ImGui::ShowDemoWindow();
