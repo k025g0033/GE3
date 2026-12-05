@@ -65,6 +65,8 @@
     </ClCompile>
     <ClCompile Include="SpriteCommon.cpp" />
     <ClCompile Include="Sprite.cpp" />
+    <ClCompile Include="engine\utility\MathTypes.cpp" />
+    <ClCompile Include="engine\utility\MathFunctions.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\shaders\Object3d.VS.hlsl">
@@ -110,6 +112,8 @@
     </ClInclude>
     <ClInclude Include="SpriteCommon.h" />
     <ClInclude Include="Sprite.h" />
+    <ClInclude Include="engine\utility\MathTypes.h" />
+    <ClInclude Include="engine\utility\MathFunctions.h" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="externals\imgui\LICENSE.txt">

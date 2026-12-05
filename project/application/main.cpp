@@ -41,263 +41,12 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "StringUtility.h"
 #include "SpriteCommon.h"
 #include "Sprite.h"
+#include "MathTypes.h"
+#include "MathFunctions.h"
 
-// ============================================================================
-// 1. 描画に使うデータ構造と行列計算
-// ============================================================================
+// このcpp内で数学関数を短い名前で使う
+using namespace MathFunctions;
 
-
-// CPU側とシェーダー側で共有する、描画に必要な基本データ型。
-struct Vector2 {
-	float x;
-	float y;
-};
-
-struct Vector3 {
-	float x;
-	float y;
-	float z;
-};
-
-struct Vector4 {
-	float x;
-	float y;
-	float z;
-	float w;
-};
-
-struct Matrix3x3 {
-	float m[3][3];
-};
-
-struct Matrix4x4 {
-	float m[4][4];
-};
-
-struct Transform {
-	Vector3 scale;
-	Vector3 rotate;
-	Vector3 translate;
-};
-
-struct VertexData {
-	Vector4 position;
-	Vector2 texcoord;
-	Vector3 normal;
-};
-
-struct MaterialData {
-	std::string textureFilePath;
-};
-
-struct ModelData {
-	std::vector<VertexData> vertices;
-	MaterialData material;
-};
-
-struct Material {
-	Vector4 color;
-	int32_t enableLighting;
-	float padding[3];
-	Matrix4x4 uvTransform;
-};
-
-struct TransformationMatrix {
-	Matrix4x4 WVP;
-	Matrix4x4 World;
-};
-
-struct DirectionalLightData {
-	Vector4 color;
-	Vector3 direction;
-	float intensity;
-};
-
-
-Matrix4x4 Multiply(const Matrix4x4& m1, const Matrix4x4& m2);
-Matrix4x4 MakeIdentity4x4();
-Matrix4x4 MakeTranslateMatrix(const Vector3& translate);
-Matrix4x4 MakeScaleMatrix(const Vector3& scale);
-Matrix4x4 MakeRotateXMatrix(float radian);
-Matrix4x4 MakeRotateYMatrix(float radian);
-Matrix4x4 MakeRotateZMatrix(float radian);
-Matrix4x4 MakeAffineMatrix(
-	const Vector3& scale, const Vector3& rotate, const Vector3& translate);
-Matrix4x4 MakePerspectiveFovMatrix(
-	float fovY, float aspectRatio, float nearClip, float farClip);
-Matrix4x4 MakeOrthographicMatrix(
-	float left, float top, float right, float bottom, float nearClip, float farClip);
-Matrix4x4 Inverse(const Matrix4x4& matrix);
-
-
-Matrix4x4 Multiply(const Matrix4x4& m1, const Matrix4x4& m2) {
-	Matrix4x4 result = {};
-	for (int i = 0; i < 4; ++i) { // 行
-		for (int j = 0; j < 4; ++j) { // 列
-			for (int k = 0; k < 4; ++k) { // 共通の要素
-				result.m[i][j] += m1.m[i][k] * m2.m[k][j];
-			}
-		}
-	}
-	return result;
-}
-
-Matrix4x4 MakeIdentity4x4() {
-	Matrix4x4 result = {};
-	result.m[0][0] = 1.0f;
-	result.m[1][1] = 1.0f;
-	result.m[2][2] = 1.0f;
-	result.m[3][3] = 1.0f;
-	return result;
-}
-
-Matrix4x4 MakeTranslateMatrix(const Vector3& translate) {
-	Matrix4x4 m;
-	m.m[0][0] = 1.0f; m.m[0][1] = 0.0f; m.m[0][2] = 0.0f; m.m[0][3] = 0.0f;
-	m.m[1][0] = 0.0f; m.m[1][1] = 1.0f; m.m[1][2] = 0.0f; m.m[1][3] = 0.0f;
-	m.m[2][0] = 0.0f; m.m[2][1] = 0.0f; m.m[2][2] = 1.0f; m.m[2][3] = 0.0f;
-
-	m.m[3][0] = translate.x;
-	m.m[3][1] = translate.y;
-	m.m[3][2] = translate.z;
-	m.m[3][3] = 1.0f;
-
-	return m;
-}
-
-Matrix4x4 MakeScaleMatrix(const Vector3& scale) {
-	Matrix4x4 m;
-	m.m[0][0] = scale.x; m.m[0][1] = 0.0f;    m.m[0][2] = 0.0f;    m.m[0][3] = 0.0f;
-	m.m[1][0] = 0.0f;    m.m[1][1] = scale.y; m.m[1][2] = 0.0f;    m.m[1][3] = 0.0f;
-	m.m[2][0] = 0.0f;    m.m[2][1] = 0.0f;    m.m[2][2] = scale.z; m.m[2][3] = 0.0f;
-	m.m[3][0] = 0.0f;    m.m[3][1] = 0.0f;    m.m[3][2] = 0.0f;    m.m[3][3] = 1.0f;
-
-	return m;
-}
-
-Matrix4x4 MakeRotateXMatrix(float radian) {
-	Matrix4x4 m = {
-		1,0,0,0,
-		0,std::cos(radian),std::sin(radian),0,
-		0,-std::sin(radian),std::cos(radian),0,
-		0,0,0,1
-	};
-
-	return m;
-}
-Matrix4x4 MakeRotateYMatrix(float radian) {
-	Matrix4x4 m = {
-		std::cos(radian),0,-std::sin(radian),0,
-		0,1,0,0,
-		std::sin(radian),0,std::cos(radian),0,
-		0,0,0,1
-	};
-
-	return m;
-}
-Matrix4x4 MakeRotateZMatrix(float radian) {
-	Matrix4x4 m = {
-		std::cos(radian),std::sin(radian),0,0,
-		-std::sin(radian),std::cos(radian),0,0,
-		0,0,1,0,
-		0,0,0,1
-	};
-
-	return m;
-}
-
-Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Vector3& rotate, const Vector3& translate) {
-
-	Matrix4x4 scaleMatrix = MakeScaleMatrix(scale);
-
-	Matrix4x4 translateMatrix = MakeTranslateMatrix(translate);
-
-
-	Matrix4x4 rotateXMatrix = MakeRotateXMatrix(rotate.x);
-	Matrix4x4 rotateYMatrix = MakeRotateYMatrix(rotate.y);
-	Matrix4x4 rotateZMatrix = MakeRotateZMatrix(rotate.z);
-
-
-	Matrix4x4 rotateXYZMatrix = Multiply(rotateXMatrix, Multiply(rotateYMatrix, rotateZMatrix));
-
-	Matrix4x4 worldMatrix = Multiply(scaleMatrix, rotateXYZMatrix);
-	worldMatrix = Multiply(worldMatrix, translateMatrix);
-
-	return worldMatrix;
-
-}
-
-Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip, float farClip) {
-
-	float cot = 1.0f / std::tan(fovY / 2.0f);
-
-	Matrix4x4 m = {
-		(1.0f / aspectRatio) * cot,0,0,0,
-		0,cot,0,0,
-		0,0,farClip / (farClip - nearClip),1,
-		0,0,(-nearClip * farClip) / (farClip - nearClip),0
-	};
-
-	return m;
-
-}
-
-Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float bottom, float nearClip, float farClip) {
-
-	Matrix4x4 m = {
-		2 / (right - left),0,0,0,
-		0,2 / (top - bottom),0,0,
-		0,0,1 / (farClip - nearClip),0,
-		(left + right) / (left - right),(top + bottom) / (bottom - top),nearClip / (nearClip - farClip),1
-	};
-
-	return m;
-}
-
-Matrix4x4 Inverse(const Matrix4x4& m) {
-	const float* v = &m.m[0][0]; // アクセスを簡略化
-	float res[16];
-	float det;
-
-	// 余因子の計算（一部の計算パターンを組み合わせて16要素分算出）
-	res[0] = v[5] * v[10] * v[15] - v[5] * v[11] * v[14] - v[9] * v[6] * v[15] + v[9] * v[7] * v[14] + v[13] * v[6] * v[11] - v[13] * v[7] * v[10];
-	res[4] = -v[4] * v[10] * v[15] + v[4] * v[11] * v[14] + v[8] * v[6] * v[15] - v[8] * v[7] * v[14] - v[12] * v[6] * v[11] + v[12] * v[7] * v[10];
-	res[8] = v[4] * v[9] * v[15] - v[4] * v[11] * v[13] - v[8] * v[5] * v[15] + v[8] * v[7] * v[13] + v[12] * v[5] * v[11] - v[12] * v[7] * v[9];
-	res[12] = -v[4] * v[9] * v[14] + v[4] * v[10] * v[13] + v[8] * v[5] * v[14] - v[8] * v[6] * v[13] - v[12] * v[5] * v[10] + v[12] * v[6] * v[9];
-
-	res[1] = -v[1] * v[10] * v[15] + v[1] * v[11] * v[14] + v[9] * v[2] * v[15] - v[9] * v[3] * v[14] - v[13] * v[2] * v[11] + v[13] * v[3] * v[10];
-	res[5] = v[0] * v[10] * v[15] - v[0] * v[11] * v[14] - v[8] * v[2] * v[15] + v[8] * v[3] * v[14] + v[12] * v[2] * v[11] - v[12] * v[3] * v[10];
-	res[9] = -v[0] * v[9] * v[15] + v[0] * v[11] * v[13] + v[8] * v[1] * v[15] - v[8] * v[3] * v[13] - v[12] * v[1] * v[11] + v[12] * v[3] * v[9];
-	res[13] = v[0] * v[9] * v[14] - v[0] * v[10] * v[13] - v[8] * v[1] * v[14] + v[8] * v[2] * v[13] + v[12] * v[1] * v[10] - v[12] * v[2] * v[9];
-
-	res[2] = v[1] * v[6] * v[15] - v[1] * v[7] * v[14] - v[5] * v[2] * v[15] + v[5] * v[3] * v[14] + v[13] * v[2] * v[7] - v[13] * v[3] * v[6];
-	res[6] = -v[0] * v[6] * v[15] + v[0] * v[7] * v[14] + v[4] * v[2] * v[15] - v[4] * v[3] * v[14] - v[12] * v[2] * v[7] + v[12] * v[3] * v[6];
-	res[10] = v[0] * v[5] * v[15] - v[0] * v[7] * v[13] - v[4] * v[1] * v[15] + v[4] * v[3] * v[13] + v[12] * v[1] * v[7] - v[12] * v[3] * v[5];
-	res[14] = -v[0] * v[5] * v[14] + v[0] * v[6] * v[13] + v[4] * v[1] * v[14] - v[4] * v[2] * v[13] - v[12] * v[1] * v[6] + v[12] * v[2] * v[5];
-
-	res[3] = -v[1] * v[6] * v[11] + v[1] * v[7] * v[10] + v[5] * v[2] * v[11] - v[5] * v[3] * v[10] - v[9] * v[2] * v[7] + v[9] * v[3] * v[6];
-	res[7] = v[0] * v[6] * v[11] - v[0] * v[7] * v[10] - v[4] * v[2] * v[11] + v[4] * v[3] * v[10] + v[8] * v[2] * v[7] - v[8] * v[3] * v[6];
-	res[11] = -v[0] * v[5] * v[11] + v[0] * v[7] * v[9] + v[4] * v[1] * v[11] - v[4] * v[3] * v[9] - v[8] * v[1] * v[7] + v[8] * v[3] * v[5];
-	res[15] = v[0] * v[5] * v[10] - v[0] * v[6] * v[9] - v[4] * v[1] * v[10] + v[4] * v[2] * v[9] + v[8] * v[1] * v[6] - v[8] * v[2] * v[5];
-
-	// 行列式の計算
-	det = v[0] * res[0] + v[1] * res[4] + v[2] * res[8] + v[3] * res[12];
-
-	// 行列式が0（または極めて近い）場合は逆行列が存在しない
-	if (det == 0) {
-		return MakeIdentity4x4();
-	}
-
-	det = 1.0f / det;
-	Matrix4x4 dest;
-	for (int i = 0; i < 16; i++) {
-		(&dest.m[0][0])[i] = res[i] * det;
-	}
-
-	return dest;
-}
-
-// ウィンドウプロシージャ
 
 // ============================================================================
 // 2. ウィンドウの作成とメッセージ処理
@@ -1193,106 +942,20 @@ namespace LegacySprite {
 
 	void Initialize(DirectXCommon* dxCommon) {
         dxCommon_ = dxCommon;
-		vertexResource_ = dxCommon_->CreateBufferResource(sizeof(VertexData) * 6);
-		vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
-		vertexBufferView_.SizeInBytes = sizeof(VertexData) * 6;
-		vertexBufferView_.StrideInBytes = sizeof(VertexData);
-
-		VertexData* vertices = nullptr;
-		HRESULT hr = vertexResource_->Map(
-			0, nullptr, reinterpret_cast<void**>(&vertices));
-		assert(SUCCEEDED(hr));
-		vertices[0] = { {0.0f, 360.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f} };
-		vertices[1] = { {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, -1.0f} };
-		vertices[2] = { {640.0f, 360.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f} };
-		vertices[3] = { {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, -1.0f} };
-		vertices[4] = { {640.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f} };
-		vertices[5] = { {640.0f, 360.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f} };
-
-		indexResource_ = dxCommon_->CreateBufferResource(sizeof(uint32_t) * 6);
-
-		indexBufferView_.BufferLocation =
-			indexResource_->GetGPUVirtualAddress();
-		indexBufferView_.SizeInBytes = sizeof(uint32_t) * 6;
-		indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
-
-		uint32_t* indices = nullptr;
-		hr = indexResource_->Map(
-			0, nullptr, reinterpret_cast<void**>(&indices));
-		assert(SUCCEEDED(hr));
-
-		indices[0] = 0;
-		indices[1] = 1;
-		indices[2] = 2;
-		indices[3] = 3;
-		indices[4] = 4;
-		indices[5] = 5;
-
-		materialResource_ = dxCommon_->CreateBufferResource(sizeof(Material));
-		hr = materialResource_->Map(
-			0, nullptr, reinterpret_cast<void**>(&materialData_));
-		assert(SUCCEEDED(hr));
-
-		transformationResource_ =
-			dxCommon_->CreateBufferResource(sizeof(TransformationMatrix));
-		hr = transformationResource_->Map(
-			0, nullptr, reinterpret_cast<void**>(&transformationData_));
-		assert(SUCCEEDED(hr));
-
-		Reset();
 	}
 
 	void Update(float screenWidth, float screenHeight) {
-		const Matrix4x4 worldMatrix = MakeAffineMatrix(
-			transform_.scale, transform_.rotate, transform_.translate);
-		const Matrix4x4 projectionMatrix = MakeOrthographicMatrix(
-			0.0f, 0.0f, screenWidth, screenHeight, 0.0f, 100.0f);
-		transformationData_->WVP = Multiply(worldMatrix, projectionMatrix);
-		transformationData_->World = worldMatrix;
-		Matrix4x4 uvTransformMatrix =
-			MakeScaleMatrix(uvTransform_.scale);
-		uvTransformMatrix = Multiply(
-			uvTransformMatrix,
-			MakeRotateZMatrix(uvTransform_.rotate.z));
-		uvTransformMatrix = Multiply(
-			uvTransformMatrix,
-			MakeTranslateMatrix(uvTransform_.translate));
-		materialData_->uvTransform = uvTransformMatrix;
+
 	}
 
 	void Draw(
 		ID3D12GraphicsCommandList* commandList,
 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle) {
-		commandList->SetGraphicsRootConstantBufferView(
-			0, materialResource_->GetGPUVirtualAddress());
-		commandList->IASetVertexBuffers(
-			0, 1, &vertexBufferView_);
-		commandList->IASetIndexBuffer(
-			&indexBufferView_);
-		commandList->SetGraphicsRootConstantBufferView(
-			1, transformationResource_->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootDescriptorTable(
-			2, textureHandle);
-		commandList->DrawIndexedInstanced(
-			6, 1, 0, 0, 0);
+		
 	}
 
 	void Reset() {
-		transform_ = {
-			{1.0f, 1.0f, 1.0f},
-			{0.0f, 0.0f, 0.0f},
-			{0.0f, 0.0f, 0.0f},
-		};
-		uvTransform_ = {
-		 {1.0f, 1.0f, 1.0f},
-		 {0.0f, 0.0f, 0.0f},
-		 {0.0f, 0.0f, 0.0f},
-		};
-		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData_->enableLighting = false;
-		materialData_->uvTransform = MakeIdentity4x4();
-		transformationData_->WVP = MakeIdentity4x4();
-		transformationData_->World = MakeIdentity4x4();
+		
 	}
 
 	void Finalize() {
@@ -1396,7 +1059,6 @@ namespace Game {
 		Finalize();
 		// 描画リソース → 入力 → DirectX → ウィンドウの順で破棄する。
 		DirectionalLight::Finalize();
-		LegacySprite::Finalize();
 		Object3d::Finalize();
 		TextureManager::Finalize();
 	
@@ -1454,10 +1116,6 @@ namespace Game {
 		// 新しいスプライトクラスの生成と初期化
 		sprite = new Sprite();
 		sprite->Initialize(spriteCommon);
-
-		// 旧スプライトの初期化
-		// 描画処理の移植が終わるまでは残す
-		LegacySprite::Initialize(dxCommon);
 		
 		DirectionalLight::Initialize(dxCommon);
 		DebugCamera::Initialize();
@@ -1525,30 +1183,30 @@ namespace Game {
 		if (ImGui::CollapsingHeader("Sprite")) {
 			ImGui::DragFloat3(
 				"Translate##Sprite",
-				&LegacySprite::GetTransform().translate.x,
+				&sprite->GetTransform().translate.x,
 				1.0f);
 			ImGui::ColorEdit4(
 				"Color##Sprite",
-				&LegacySprite::GetMaterial().color.x);
+				&sprite->GetMaterial().color.x);
 			ImGui::DragFloat2(
 				"UV Translate##Sprite",
-				&LegacySprite::GetUVTransform().translate.x,
+				&sprite->GetUVTransform().translate.x,
 				0.01f,
 				-10.0f,
 				10.0f);
 			ImGui::DragFloat2(
 				"UV Scale##Sprite",
-				&LegacySprite::GetUVTransform().scale.x,
+				&sprite->GetUVTransform().scale.x,
 				0.01f,
 				-10.0f,
 				10.0f);
 			ImGui::SliderAngle(
 				"UV Rotate##Sprite",
-				&LegacySprite::GetUVTransform().rotate.z);
+				&sprite->GetUVTransform().rotate.z);
 			bool lighting =
-				LegacySprite::GetMaterial().enableLighting != 0;
+				sprite->GetMaterial().enableLighting != 0;
 			if (ImGui::Checkbox("Enable Lighting##Sprite", &lighting)) {
-				LegacySprite::GetMaterial().enableLighting = lighting ? 1 : 0;
+				sprite->GetMaterial().enableLighting = lighting ? 1 : 0;
 			}
 		}
 
@@ -1574,7 +1232,7 @@ namespace Game {
 
 		if (ImGui::Button("Reset")) {
 			Object3d::Reset();
-			LegacySprite::Reset();
+			sprite->Reset();
 			DirectionalLight::Reset();
 		}
 		ImGui::End();
@@ -1597,7 +1255,7 @@ namespace Game {
 				DebugCamera::GetProjectionMatrix())
 			: Multiply(viewMatrix, projectionMatrix);
 		Object3d::Update(viewProjectionMatrix);
-		LegacySprite::Update(
+		sprite->Update(
 			static_cast<float>(WinApp::kClientWidth),
 			static_cast<float>(WinApp::kClientHeight));
 	}
@@ -1620,14 +1278,12 @@ namespace Game {
 		// スプライト共通の描画設定
 		spriteCommon->SetupDraw();
 
-		// 現在共有しているシェーダーの光源設定を再設定
-		// ルートシグネチャを切り替えたため必要
+		// 共有シェーダーが使用する光源を設定
 		commandList->SetGraphicsRootConstantBufferView(
 			3, DirectionalLight::GetGPUVirtualAddress());
 
-		// 旧スプライトの描画
-		// 個別処理の移植が終わるまでは残す
-		LegacySprite::Draw(
+		// スプライト1枚を描画
+		sprite->Draw(
 			commandList,
 			TextureManager::GetGPUHandle(uvCheckerTexture));
 
