@@ -10,8 +10,8 @@ using namespace MathFunctions;
 // スプライトの初期化
 void Sprite::Initialize(
 	SpriteCommon* spriteCommon,
-	const std::string& textureFilePath) {
-    assert(spriteCommon);
+	uint32_t textureIndex) {
+	assert(spriteCommon);
 
     // 借りてきた共通部を記録
     spriteCommon_ = spriteCommon;
@@ -100,13 +100,23 @@ void Sprite::Initialize(
 		0, nullptr, reinterpret_cast<void**>(&transformationData_));
 	assert(SUCCEEDED(hr));
 
-	// 読み込み済みテクスチャの番号を記録
-	textureIndex_ =
-		TextureManager::GetInstance()->GetTextureIndexByFilePath(
-			textureFilePath);
+	// 使用するテクスチャ番号を記録
+	textureIndex_ = textureIndex;
 
 	// テクスチャ番号が決まってから初期状態を設定
 	Reset();
+}
+
+// ファイルパスから番号を取得して初期化
+void Sprite::Initialize(
+	SpriteCommon* spriteCommon,
+	const std::string& textureFilePath) {
+
+	const uint32_t textureIndex =
+		TextureManager::GetInstance()->GetTextureIndexByFilePath(
+			textureFilePath);
+
+	Initialize(spriteCommon, textureIndex);
 }
 
 // 更新
@@ -144,28 +154,33 @@ void Sprite::Update(float screenWidth, float screenHeight) {
 	// 右下
 	vertexData_[5].position = { right, bottom, 0.0f, 1.0f };
 
-	// 画像の幅・高さを取得
-	const auto& metadata =
-		TextureManager::GetInstance()->GetMetaData(textureIndex_);
+	// テクスチャ設定済みの場合だけ切り取り範囲を反映
+	if (textureIndex_ != UINT32_MAX) {
+		// 画像の幅・高さを取得
+		const auto& metadata =
+			TextureManager::GetInstance()->GetMetaData(textureIndex_);
 
-	const float textureWidth = static_cast<float>(metadata.width);
-	const float textureHeight = static_cast<float>(metadata.height);
+		const float textureWidth =
+			static_cast<float>(metadata.width);
+		const float textureHeight =
+			static_cast<float>(metadata.height);
 
-	// ピクセル単位の切り取り範囲を0～1のUV座標に変換
-	const float texLeft = textureLeftTop_.x / textureWidth;
-	const float texRight =
-		(textureLeftTop_.x + textureSize_.x) / textureWidth;
-	const float texTop = textureLeftTop_.y / textureHeight;
-	const float texBottom =
-		(textureLeftTop_.y + textureSize_.y) / textureHeight;
+		// ピクセル単位の切り取り範囲を0～1のUV座標に変換
+		const float texLeft = textureLeftTop_.x / textureWidth;
+		const float texRight =
+			(textureLeftTop_.x + textureSize_.x) / textureWidth;
+		const float texTop = textureLeftTop_.y / textureHeight;
+		const float texBottom =
+			(textureLeftTop_.y + textureSize_.y) / textureHeight;
 
-	// テクスチャ座標を更新
-	vertexData_[0].texcoord = { texLeft, texBottom };
-	vertexData_[1].texcoord = { texLeft, texTop };
-	vertexData_[2].texcoord = { texRight, texBottom };
-	vertexData_[3].texcoord = { texLeft, texTop };
-	vertexData_[4].texcoord = { texRight, texTop };
-	vertexData_[5].texcoord = { texRight, texBottom };
+		// テクスチャ座標を更新
+		vertexData_[0].texcoord = { texLeft, texBottom };
+		vertexData_[1].texcoord = { texLeft, texTop };
+		vertexData_[2].texcoord = { texRight, texBottom };
+		vertexData_[3].texcoord = { texLeft, texTop };
+		vertexData_[4].texcoord = { texRight, texTop };
+		vertexData_[5].texcoord = { texRight, texBottom };
+	}
 	
 	// スプライトの設定値を姿勢に反映
 	transform_.translate = { position_.x, position_.y, 0.0f };
@@ -190,6 +205,10 @@ void Sprite::Update(float screenWidth, float screenHeight) {
 
 // 描画
 void Sprite::Draw(ID3D12GraphicsCommandList* commandList) {
+	// テクスチャ未設定のスプライトは描画しない
+	if (textureIndex_ == UINT32_MAX) {
+		return;
+	}
 	commandList->SetGraphicsRootConstantBufferView(
 		0, materialResource_->GetGPUVirtualAddress());
 	commandList->IASetVertexBuffers(
@@ -239,6 +258,13 @@ void Sprite::Reset() {
 
 // 画像全体のサイズを初期値にする
 void Sprite::AdjustTextureSize() {
+	// テクスチャ未設定時の初期サイズ
+	if (textureIndex_ == UINT32_MAX) {
+		textureSize_ = { 0.0f, 0.0f };
+		size_ = { 100.0f, 100.0f };
+		return;
+	}
+
 	const auto& metadata =
 		TextureManager::GetInstance()->GetMetaData(textureIndex_);
 
@@ -251,3 +277,14 @@ void Sprite::AdjustTextureSize() {
 	size_ = textureSize_;
 }
 
+// 読み込み済みテクスチャを設定
+void Sprite::SetTextureIndex(uint32_t textureIndex) {
+	// 有効なテクスチャ番号か確認
+	if (textureIndex != UINT32_MAX) {
+		TextureManager::GetInstance()->GetMetaData(textureIndex);
+	}
+
+	textureIndex_ = textureIndex;
+	textureLeftTop_ = { 0.0f, 0.0f };
+	AdjustTextureSize();
+}
