@@ -44,6 +44,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "MathTypes.h"
 #include "MathFunctions.h"
 #include "TextureManager.h"
+#include "Object3dCommon.h"
+#include "Object3d.h"
 
 // このcpp内で数学関数を短い名前で使う
 using namespace MathFunctions;
@@ -408,154 +410,155 @@ namespace Audio {
 // ============================================================================
 // 7. シェーダーと描画パイプライン
 // ============================================================================
-namespace Object3dCommon {
-	// 使用するデータと関数の宣言
-    DirectXCommon* dxCommon_ = nullptr;
-
-	void Initialize(DirectXCommon* dxCommon);
-	void SetupDraw(ID3D12GraphicsCommandList* commandList);
-
-	void CreateRootSignature(ID3D12Device* device);
-	void CreateGraphicsPipeline(ID3D12Device* device);
-
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_;
-
-
-	// 処理の実装
-
-	void Initialize(DirectXCommon* dxCommon) {
-        dxCommon_ = dxCommon;
-        ID3D12Device* device = dxCommon->GetDevice();
-
-        CreateRootSignature(device);
-		CreateGraphicsPipeline(device);
-	}
-
-	void SetupDraw(
-		ID3D12GraphicsCommandList* commandList) {
-		commandList->SetGraphicsRootSignature(rootSignature_.Get());
-		commandList->SetPipelineState(graphicsPipelineState_.Get());
-		commandList->IASetPrimitiveTopology(
-			D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	}
-
-	void CreateRootSignature(ID3D12Device* device) {
-		D3D12_DESCRIPTOR_RANGE descriptorRange{};
-		descriptorRange.BaseShaderRegister = 0;
-		descriptorRange.NumDescriptors = 1;
-		descriptorRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		descriptorRange.OffsetInDescriptorsFromTableStart =
-			D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-		D3D12_STATIC_SAMPLER_DESC staticSampler{};
-		staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-		staticSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		staticSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
-		staticSampler.MaxLOD = D3D12_FLOAT32_MAX;
-		staticSampler.ShaderRegister = 0;
-		staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-
-		D3D12_ROOT_PARAMETER rootParameters[4]{};
-		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[0].Descriptor.ShaderRegister = 0;
-		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-		rootParameters[1].Descriptor.ShaderRegister = 0;
-		rootParameters[2].ParameterType =
-			D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[2].DescriptorTable.pDescriptorRanges = &descriptorRange;
-		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
-		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-		rootParameters[3].Descriptor.ShaderRegister = 1;
-
-		D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
-		rootSignatureDesc.Flags =
-			D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-		rootSignatureDesc.pParameters = rootParameters;
-		rootSignatureDesc.NumParameters = _countof(rootParameters);
-		rootSignatureDesc.pStaticSamplers = &staticSampler;
-		rootSignatureDesc.NumStaticSamplers = 1;
-
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-		HRESULT hr = D3D12SerializeRootSignature(
-			&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1,
-			&signatureBlob, &errorBlob);
-		if (FAILED(hr)) {
-			if (errorBlob) {
-				OutputDebugStringA(
-					reinterpret_cast<const char*>(errorBlob->GetBufferPointer()));
-			}
-			assert(false);
-		}
-		hr = device->CreateRootSignature(
-			0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-			IID_PPV_ARGS(&rootSignature_));
-		assert(SUCCEEDED(hr));
-	}
-
-	void CreateGraphicsPipeline(ID3D12Device* device) {
-		D3D12_INPUT_ELEMENT_DESC inputElements[] = {
-			{"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
-			 D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-			{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0,
-			 D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-			{"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0,
-			 D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-		};
-		D3D12_INPUT_LAYOUT_DESC inputLayout{
-			inputElements, _countof(inputElements) };
-
-		D3D12_BLEND_DESC blendDesc{};
-		blendDesc.RenderTarget[0].RenderTargetWriteMask =
-			D3D12_COLOR_WRITE_ENABLE_ALL;
-		D3D12_RASTERIZER_DESC rasterizerDesc{};
-		rasterizerDesc.CullMode = D3D12_CULL_MODE_BACK;
-		rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
-		D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
-		depthStencilDesc.DepthEnable = true;
-		depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-		depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-
-		auto vertexShader = dxCommon_->CompileShader(
-			L"Resources/shaders/Object3d.VS.hlsl", L"vs_6_0");
-		auto pixelShader = dxCommon_->CompileShader(
-			L"Resources/shaders/Object3d.PS.hlsl", L"ps_6_0");
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC pipelineDesc{};
-		pipelineDesc.pRootSignature = rootSignature_.Get();
-		pipelineDesc.InputLayout = inputLayout;
-		pipelineDesc.VS = {
-			vertexShader->GetBufferPointer(), vertexShader->GetBufferSize() };
-		pipelineDesc.PS = {
-			pixelShader->GetBufferPointer(), pixelShader->GetBufferSize() };
-		pipelineDesc.BlendState = blendDesc;
-		pipelineDesc.RasterizerState = rasterizerDesc;
-		pipelineDesc.DepthStencilState = depthStencilDesc;
-		pipelineDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-		pipelineDesc.NumRenderTargets = 1;
-		pipelineDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-		pipelineDesc.PrimitiveTopologyType =
-			D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		pipelineDesc.SampleDesc.Count = 1;
-		pipelineDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-		HRESULT hr = device->CreateGraphicsPipelineState(
-			&pipelineDesc, IID_PPV_ARGS(&graphicsPipelineState_));
-		assert(SUCCEEDED(hr));
-	}
-
-	void Finalize() {
-
-		rootSignature_.Reset();
-		graphicsPipelineState_.Reset();
-	}
-
-} // namespace Object3dCommon
+// クラス化準備中の既存描画処理。次の段階で新クラスへ移植する。
+// namespace LegacyObject3dCommon {
+// 	// 使用するデータと関数の宣言
+//     DirectXCommon* dxCommon_ = nullptr;
+//
+// 	void Initialize(DirectXCommon* dxCommon);
+// 	void SetupDraw(ID3D12GraphicsCommandList* commandList);
+//
+// 	void CreateRootSignature(ID3D12Device* device);
+// 	void CreateGraphicsPipeline(ID3D12Device* device);
+//
+// 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
+// 	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_;
+//
+//
+// 	// 処理の実装
+//
+// 	void Initialize(DirectXCommon* dxCommon) {
+//         dxCommon_ = dxCommon;
+//         ID3D12Device* device = dxCommon->GetDevice();
+//
+//         CreateRootSignature(device);
+// 		CreateGraphicsPipeline(device);
+// 	}
+//
+// 	void SetupDraw(
+// 		ID3D12GraphicsCommandList* commandList) {
+// 		commandList->SetGraphicsRootSignature(rootSignature_.Get());
+// 		commandList->SetPipelineState(graphicsPipelineState_.Get());
+// 		commandList->IASetPrimitiveTopology(
+// 			D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+// 	}
+//
+// 	void CreateRootSignature(ID3D12Device* device) {
+// 		D3D12_DESCRIPTOR_RANGE descriptorRange{};
+// 		descriptorRange.BaseShaderRegister = 0;
+// 		descriptorRange.NumDescriptors = 1;
+// 		descriptorRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+// 		descriptorRange.OffsetInDescriptorsFromTableStart =
+// 			D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+//
+// 		D3D12_STATIC_SAMPLER_DESC staticSampler{};
+// 		staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+// 		staticSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+// 		staticSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+// 		staticSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+// 		staticSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+// 		staticSampler.MaxLOD = D3D12_FLOAT32_MAX;
+// 		staticSampler.ShaderRegister = 0;
+// 		staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+//
+// 		D3D12_ROOT_PARAMETER rootParameters[4]{};
+// 		rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+// 		rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+// 		rootParameters[0].Descriptor.ShaderRegister = 0;
+// 		rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+// 		rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+// 		rootParameters[1].Descriptor.ShaderRegister = 0;
+// 		rootParameters[2].ParameterType =
+// 			D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+// 		rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+// 		rootParameters[2].DescriptorTable.pDescriptorRanges = &descriptorRange;
+// 		rootParameters[2].DescriptorTable.NumDescriptorRanges = 1;
+// 		rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+// 		rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+// 		rootParameters[3].Descriptor.ShaderRegister = 1;
+//
+// 		D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
+// 		rootSignatureDesc.Flags =
+// 			D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+// 		rootSignatureDesc.pParameters = rootParameters;
+// 		rootSignatureDesc.NumParameters = _countof(rootParameters);
+// 		rootSignatureDesc.pStaticSamplers = &staticSampler;
+// 		rootSignatureDesc.NumStaticSamplers = 1;
+//
+// 		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
+// 		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
+// 		HRESULT hr = D3D12SerializeRootSignature(
+// 			&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1,
+// 			&signatureBlob, &errorBlob);
+// 		if (FAILED(hr)) {
+// 			if (errorBlob) {
+// 				OutputDebugStringA(
+// 					reinterpret_cast<const char*>(errorBlob->GetBufferPointer()));
+// 			}
+// 			assert(false);
+// 		}
+// 		hr = device->CreateRootSignature(
+// 			0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+// 			IID_PPV_ARGS(&rootSignature_));
+// 		assert(SUCCEEDED(hr));
+// 	}
+//
+// 	void CreateGraphicsPipeline(ID3D12Device* device) {
+// 		D3D12_INPUT_ELEMENT_DESC inputElements[] = {
+// 			{"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
+// 			 D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+// 			{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0,
+// 			 D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+// 			{"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0,
+// 			 D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+// 		};
+// 		D3D12_INPUT_LAYOUT_DESC inputLayout{
+// 			inputElements, _countof(inputElements) };
+//
+// 		D3D12_BLEND_DESC blendDesc{};
+// 		blendDesc.RenderTarget[0].RenderTargetWriteMask =
+// 			D3D12_COLOR_WRITE_ENABLE_ALL;
+// 		D3D12_RASTERIZER_DESC rasterizerDesc{};
+// 		rasterizerDesc.CullMode = D3D12_CULL_MODE_BACK;
+// 		rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
+// 		D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
+// 		depthStencilDesc.DepthEnable = true;
+// 		depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+// 		depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+//
+// 		auto vertexShader = dxCommon_->CompileShader(
+// 			L"Resources/shaders/Object3d.VS.hlsl", L"vs_6_0");
+// 		auto pixelShader = dxCommon_->CompileShader(
+// 			L"Resources/shaders/Object3d.PS.hlsl", L"ps_6_0");
+// 		D3D12_GRAPHICS_PIPELINE_STATE_DESC pipelineDesc{};
+// 		pipelineDesc.pRootSignature = rootSignature_.Get();
+// 		pipelineDesc.InputLayout = inputLayout;
+// 		pipelineDesc.VS = {
+// 			vertexShader->GetBufferPointer(), vertexShader->GetBufferSize() };
+// 		pipelineDesc.PS = {
+// 			pixelShader->GetBufferPointer(), pixelShader->GetBufferSize() };
+// 		pipelineDesc.BlendState = blendDesc;
+// 		pipelineDesc.RasterizerState = rasterizerDesc;
+// 		pipelineDesc.DepthStencilState = depthStencilDesc;
+// 		pipelineDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+// 		pipelineDesc.NumRenderTargets = 1;
+// 		pipelineDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+// 		pipelineDesc.PrimitiveTopologyType =
+// 			D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+// 		pipelineDesc.SampleDesc.Count = 1;
+// 		pipelineDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
+// 		HRESULT hr = device->CreateGraphicsPipelineState(
+// 			&pipelineDesc, IID_PPV_ARGS(&graphicsPipelineState_));
+// 		assert(SUCCEEDED(hr));
+// 	}
+//
+// 	void Finalize() {
+//
+// 		rootSignature_.Reset();
+// 		graphicsPipelineState_.Reset();
+// 	}
+//
+// } // namespace LegacyObject3dCommon
 
 // ============================================================================
 // 8. テクスチャの読み込みと転送
@@ -654,7 +657,8 @@ namespace Object3dCommon {
 // ============================================================================
 // 9. 3Dモデルの読み込み・更新・描画
 // ============================================================================
-namespace Object3d {
+// 現在のモデル表示を維持するための既存処理。
+namespace LegacyObject3d {
 	// 使用するデータと関数の宣言
     DirectXCommon* dxCommon_ = nullptr;
 	ModelData LoadObjFile(const std::string& directoryPath, const std::string& filename);
@@ -906,7 +910,7 @@ namespace Object3d {
 		transformationResource_.Reset();
 	}
 
-} // namespace Object3d
+} // namespace LegacyObject3d
 
 // ============================================================================
 // 10. 2Dスプライトの更新と描画
@@ -1015,6 +1019,10 @@ namespace DirectionalLight {
 // ============================================================================
 namespace Game {
 
+	// 3D共通部は基盤、個々のオブジェクトはシーンが所有する。
+	Object3dCommon* object3dCommon = nullptr;
+	Object3d* object3d = nullptr;
+
 	// 入力クラスのポインタ
 	Input* input = nullptr;
 	// ウィンドウクラスのポインタ
@@ -1064,9 +1072,10 @@ namespace Game {
 		Finalize();
 		// 描画リソース → 入力 → DirectX → ウィンドウの順で破棄する。
 		DirectionalLight::Finalize();
-		Object3d::Finalize();
+		LegacyObject3d::Finalize();
 	
-		Object3dCommon::Finalize();
+		// 旧共通部の解放は不要。新クラスのComPtrが解放する。
+		// LegacyObject3dCommon::Finalize();
 
 		for (Sprite*& currentSprite : sprites) {
 			delete currentSprite;
@@ -1082,6 +1091,12 @@ namespace Game {
 
 		// テクスチャマネージャの終了
 		TextureManager::Finalize();
+
+		// 借用先が生存している間に、個々のオブジェクトから逆順に解放。
+		delete object3d;
+		object3d = nullptr;
+		delete object3dCommon;
+		object3dCommon = nullptr;
 
 		// DirectX基盤の終了
 		dxCommon->Finalize();
@@ -1110,6 +1125,10 @@ namespace Game {
 		// DirectX基盤の初期化
 		dxCommon->Initialize(winApp);
 
+		// 3D共通部を先に初期化し、DirectX基盤を貸し出す。
+		object3dCommon = new Object3dCommon();
+		object3dCommon->Initialize(dxCommon);
+
 		// スプライト共通部の生成と初期化
 		spriteCommon = new SpriteCommon();
 		spriteCommon->Initialize(dxCommon);
@@ -1121,10 +1140,16 @@ namespace Game {
 		// 音声データを読み込む
 		soundData =
 			Audio::LoadWave("Resources/fanfare.wav");
-		Object3dCommon::Initialize(dxCommon);
+		// 旧共通部の初期化はObject3dCommonへ移植済み。
+		// LegacyObject3dCommon::Initialize(dxCommon);
 		// テクスチャマネージャの初期化
 		TextureManager::GetInstance()->Initialize(dxCommon);
-		Object3d::Initialize(dxCommon);
+		LegacyObject3d::Initialize(dxCommon);
+
+		// 初期シーンで使用する3Dオブジェクトの生成と初期化。
+		// 今回は準備まで。画面への描画は既存処理を使用する。
+		object3d = new Object3d();
+		object3d->Initialize(object3dCommon);
 		
 		DirectionalLight::Initialize(dxCommon);
 		DebugCamera::Initialize();
@@ -1134,7 +1159,7 @@ namespace Game {
 
 		textureManager->LoadTexture("Resources/uvChecker.png");
 		textureManager->LoadTexture("Resources/monsterBall.png");
-		textureManager->LoadTexture(Object3d::GetTextureFilePath());
+		textureManager->LoadTexture(LegacyObject3d::GetTextureFilePath());
 
 		// 3Dモデルの描画で使用するテクスチャ番号
 		uvCheckerTexture =
@@ -1143,7 +1168,7 @@ namespace Game {
 
 		monsterBallTexture =
 			textureManager->GetTextureIndexByFilePath(
-				Object3d::GetTextureFilePath());
+				LegacyObject3d::GetTextureFilePath());
 
 		// 新しいスプライトクラスの生成と初期化
 		for (uint32_t i = 0; i < 5; ++i) {
@@ -1218,23 +1243,23 @@ namespace Game {
 			"Sphere", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::DragFloat3(
 				"Translate##Sphere",
-				&Object3d::GetTransform().translate.x,
+				&LegacyObject3d::GetTransform().translate.x,
 				0.01f);
 			ImGui::DragFloat3(
 				"Rotate##Sphere",
-				&Object3d::GetTransform().rotate.x,
+				&LegacyObject3d::GetTransform().rotate.x,
 				0.01f);
 			ImGui::DragFloat3(
 				"Scale##Sphere",
-				&Object3d::GetTransform().scale.x,
+				&LegacyObject3d::GetTransform().scale.x,
 				0.01f);
 			ImGui::ColorEdit4(
 				"Color##Sphere",
-				&Object3d::GetMaterial().color.x);
+				&LegacyObject3d::GetMaterial().color.x);
 			bool lighting =
-				Object3d::GetMaterial().enableLighting != 0;
+				LegacyObject3d::GetMaterial().enableLighting != 0;
 			if (ImGui::Checkbox("Enable Lighting##Sphere", &lighting)) {
-				Object3d::GetMaterial().enableLighting = lighting ? 1 : 0;
+				LegacyObject3d::GetMaterial().enableLighting = lighting ? 1 : 0;
 			}
 			ImGui::Checkbox("Use Monster Ball", &useMonsterBall);
 		}
@@ -1339,7 +1364,7 @@ namespace Game {
 		}
 
 		if (ImGui::Button("Reset")) {
-			Object3d::Reset();
+			LegacyObject3d::Reset();
 			sprite->Reset();
 			DirectionalLight::Reset();
 		}
@@ -1362,7 +1387,7 @@ namespace Game {
 				DebugCamera::GetViewMatrix(),
 				DebugCamera::GetProjectionMatrix())
 			: Multiply(viewMatrix, projectionMatrix);
-		Object3d::Update(viewProjectionMatrix);
+		LegacyObject3d::Update(viewProjectionMatrix);
 		// 全スプライトを更新
 		for (Sprite* currentSprite : sprites) {
 			currentSprite->Update(
@@ -1376,14 +1401,15 @@ namespace Game {
 		ID3D12GraphicsCommandList* commandList =
 			dxCommon->GetCommandList();
 		dxCommon->PreDraw();
-		Object3dCommon::SetupDraw(commandList);
+		// 3D全体の描画ルールを設定してから個々のモデルを描画する。
+		object3dCommon->SetupDraw();
 
 		const auto sphereTexture =
 			TextureManager::GetInstance()->GetSrvHandleGPU(
 				useMonsterBall
 				? monsterBallTexture
 				: uvCheckerTexture);
-		Object3d::Draw(
+		LegacyObject3d::Draw(
 			commandList,
 			sphereTexture,
 			DirectionalLight::GetGPUVirtualAddress());
