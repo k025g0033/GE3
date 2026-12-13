@@ -46,6 +46,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "TextureManager.h"
 #include "Object3dCommon.h"
 #include "Object3d.h"
+#include "Model.h"
+#include "ModelCommon.h"
 
 // このcpp内で数学関数を短い名前で使う
 using namespace MathFunctions;
@@ -1022,6 +1024,10 @@ namespace Game {
 	// 3D共通部は基盤、個々のオブジェクトはシーンが所有する。
 	Object3dCommon* object3dCommon = nullptr;
 	Object3d* object3d = nullptr;
+	// 2つの配置が同じ見た目を共有する。モデルはGame側で所有する。
+	Object3d* object3d2 = nullptr;
+	ModelCommon* modelCommon = nullptr;
+	Model* model = nullptr;
 
 	// 入力クラスのポインタ
 	Input* input = nullptr;
@@ -1093,8 +1099,15 @@ namespace Game {
 		TextureManager::Finalize();
 
 		// 借用先が生存している間に、個々のオブジェクトから逆順に解放。
+		delete object3d2;
+		object3d2 = nullptr;
 		delete object3d;
 		object3d = nullptr;
+		// 借り手を解放してからモデルと共通部を解放する。
+		delete model;
+		model = nullptr;
+		delete modelCommon;
+		modelCommon = nullptr;
 		delete object3dCommon;
 		object3dCommon = nullptr;
 
@@ -1128,6 +1141,9 @@ namespace Game {
 		// 3D共通部を先に初期化し、DirectX基盤を貸し出す。
 		object3dCommon = new Object3dCommon();
 		object3dCommon->Initialize(dxCommon);
+		// モデル共通部も基盤の初期化後に生成する。
+		modelCommon = new ModelCommon();
+		modelCommon->Initialize(dxCommon);
 
 		// スプライト共通部の生成と初期化
 		spriteCommon = new SpriteCommon();
@@ -1150,6 +1166,15 @@ namespace Game {
 		// 06_03: モデル読み込み・バッファ作成・テクスチャ登録を行う。
 		object3d = new Object3d();
 		object3d->Initialize(object3dCommon);
+		// 見た目を1つ読み込み、各配置から借りる。
+		model = new Model();
+		model->Initialize(modelCommon);
+		object3d->SetModel(model);
+		object3d2 = new Object3d();
+		object3d2->Initialize(object3dCommon);
+		object3d2->SetModel(model);
+		object3d2->SetTranslate({3.0f, 0.0f, 0.0f});
+		object3d2->SetRotate({0.0f, 0.0f, 0.3f});
 		
 		DirectionalLight::Initialize(dxCommon);
 		DebugCamera::Initialize();
@@ -1159,7 +1184,7 @@ namespace Game {
 
 		textureManager->LoadTexture("Resources/uvChecker.png");
 		textureManager->LoadTexture("Resources/monsterBall.png");
-		textureManager->LoadTexture(object3d->GetTextureFilePath());
+		textureManager->LoadTexture(model->GetTextureFilePath());
 
 		// 3Dモデルの描画で使用するテクスチャ番号
 		uvCheckerTexture =
@@ -1168,7 +1193,7 @@ namespace Game {
 
 		monsterBallTexture =
 			textureManager->GetTextureIndexByFilePath(
-				object3d->GetTextureFilePath());
+				model->GetTextureFilePath());
 
 		// 新しいスプライトクラスの生成と初期化
 		for (uint32_t i = 0; i < 5; ++i) {
@@ -1255,11 +1280,11 @@ namespace Game {
 				0.01f);
 			ImGui::ColorEdit4(
 				"Color##Sphere",
-				&object3d->GetMaterial().color.x);
+				&model->GetMaterial().color.x);
 			bool lighting =
-				object3d->GetMaterial().enableLighting != 0;
+				model->GetMaterial().enableLighting != 0;
 			if (ImGui::Checkbox("Enable Lighting##Sphere", &lighting)) {
-				object3d->GetMaterial().enableLighting = lighting ? 1 : 0;
+				model->GetMaterial().enableLighting = lighting ? 1 : 0;
 			}
 			// ImGui::Checkbox("Use Monster Ball", &useMonsterBall); // 画像はMTLの指定を使用。
 		}
@@ -1365,6 +1390,10 @@ namespace Game {
 
 		if (ImGui::Button("Reset")) {
 			object3d->Reset();
+			model->Reset();
+			object3d2->Reset();
+			object3d2->SetTranslate({3.0f, 0.0f, 0.0f});
+			object3d2->SetRotate({0.0f, 0.0f, 0.3f});
 			sprite->Reset();
 			DirectionalLight::Reset();
 		}
@@ -1390,6 +1419,9 @@ namespace Game {
 // 		LegacyObject3d::Update(viewProjectionMatrix);
 		// 06_03: カメラと座標変換行列はObject3d自身で更新する。
 		object3d->Update();
+		// 共有モデルでも座標変換用のバッファは配置ごとに独立する。
+		object3d2->GetCameraTransform() = object3d->GetCameraTransform();
+		object3d2->Update();
 		// 全スプライトを更新
 		for (Sprite* currentSprite : sprites) {
 			currentSprite->Update(
@@ -1418,6 +1450,7 @@ namespace Game {
 //
 		// テクスチャと平行光源もObject3d内部のデータを使って描画する。
 		object3d->Draw();
+		object3d2->Draw();
 		// スプライト共通の描画設定
 		spriteCommon->SetupDraw();
 
