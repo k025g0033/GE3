@@ -658,259 +658,259 @@ namespace Audio {
 // 9. 3Dモデルの読み込み・更新・描画
 // ============================================================================
 // 現在のモデル表示を維持するための既存処理。
-namespace LegacyObject3d {
-	// 使用するデータと関数の宣言
-    DirectXCommon* dxCommon_ = nullptr;
-	ModelData LoadObjFile(const std::string& directoryPath, const std::string& filename);
-
-	MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
-
-
-	void Initialize(DirectXCommon* dxCommon);
-	void Update(const Matrix4x4& viewProjectionMatrix);
-	void Draw(
-		ID3D12GraphicsCommandList* commandList,
-		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle,
-		D3D12_GPU_VIRTUAL_ADDRESS lightAddress);
-	void Reset();
-
-
-	void CreateModelVertices();
-
-	uint32_t vertexCount_ = 0;
-
-	Transform transform_{};
-	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
-	Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
-	Material* materialData_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12Resource> transformationResource_;
-	TransformationMatrix* transformationData_ = nullptr;
-
-	std::string textureFilePath_;
-
-	Transform& GetTransform() { return transform_; }
-	Material& GetMaterial() { return *materialData_; }
-	const std::string& GetTextureFilePath() {
-		return textureFilePath_;
-	}
-
-	// 処理の実装
-
-
-	ModelData LoadObjFile(
-		const std::string& directoryPath,
-		const std::string& filename) {
-
-		ModelData modelData;
-		std::vector<Vector4> positions;
-		std::vector<Vector3> normals;
-		std::vector<Vector2> texcoords;
-		std::string line;
-
-		std::ifstream file(directoryPath + "/" + filename);
-		assert(file.is_open());
-
-		while (std::getline(file, line)) {
-			std::string identifier;
-			std::istringstream s(line);
-			s >> identifier;
-
-			if (identifier == "v") {
-				Vector4 position;
-				s >> position.x >> position.y >> position.z;
-				position.x *= -1.0f;
-				position.w = 1.0f;
-				positions.push_back(position);
-
-			} else if (identifier == "vt") {
-				Vector2 texcoord;
-				s >> texcoord.x >> texcoord.y;
-				texcoord.y = 1.0f - texcoord.y;
-				texcoords.push_back(texcoord);
-
-			} else if (identifier == "vn") {
-				Vector3 normal;
-				s >> normal.x >> normal.y >> normal.z;
-				normal.x *= -1.0f;
-				normals.push_back(normal);
-
-			} else if (identifier == "f") {
-				VertexData triangle[3];
-				for (uint32_t faceVertex = 0;
-					faceVertex < 3;
-					++faceVertex) {
-
-					std::string vertexDefinition;
-					s >> vertexDefinition;
-
-					std::istringstream v(vertexDefinition);
-					uint32_t elementIndices[3];
-
-					for (uint32_t element = 0;
-						element < 3;
-						++element) {
-
-						std::string index;
-						std::getline(v, index, '/');
-						elementIndices[element] = std::stoi(index);
-					}
-
-					const Vector4 position =
-						positions[elementIndices[0] - 1];
-					const Vector2 texcoord =
-						texcoords[elementIndices[1] - 1];
-					const Vector3 normal =
-						normals[elementIndices[2] - 1];
-
-					triangle[faceVertex] = {
-						position,
-						texcoord,
-						normal,
-					};
-
-				}
-				modelData.vertices.push_back(triangle[2]);
-				modelData.vertices.push_back(triangle[1]);
-				modelData.vertices.push_back(triangle[0]);
-			} else if (identifier == "mtllib") {
-				// materialTemplateLibraryファイルの名前を取得する
-				std::string materialFilename;
-				s >> materialFilename;
-				// 基本的にobjファイルと同一階層にmtlは存在させるので、ディレクトリ名とファイル名を渡す
-				modelData.material = LoadMaterialTemplateFile(directoryPath, materialFilename);
-			}
-		}
-
-		return modelData;
-	}
-
-	MaterialData LoadMaterialTemplateFile(
-		const std::string& directoryPath,
-		const std::string& filename) {
-		MaterialData materialData; // 構造するMaterialData
-		std::string line; // ファイルから読み込んだ1行を格納するもの
-		std::ifstream file(directoryPath + "/" + filename); // ファイルを開く
-		assert(file.is_open()); // とりあえず開けなかったら止める
-
-		while (std::getline(file, line)) {
-			std::string identifier;
-			std::istringstream s(line);
-			s >> identifier;
-
-			// identifierに応じた処理
-			if (identifier == "map_Kd") {
-				std::string textureFilename;
-				s >> textureFilename;
-				// 連結してファイルパスにする
-				materialData.textureFilePath = directoryPath + "/" + textureFilename;
-			}
-		}
-
-		return materialData;
-	}
-
-	void Initialize(DirectXCommon* dxCommon) {
-        dxCommon_ = dxCommon;
-		CreateModelVertices();
-
-		materialResource_ = dxCommon_->CreateBufferResource(sizeof(Material));
-		HRESULT hr = materialResource_->Map(
-			0, nullptr, reinterpret_cast<void**>(&materialData_));
-		assert(SUCCEEDED(hr));
-
-		transformationResource_ =
-			dxCommon_->CreateBufferResource(sizeof(TransformationMatrix));
-		hr = transformationResource_->Map(
-			0, nullptr, reinterpret_cast<void**>(&transformationData_));
-		assert(SUCCEEDED(hr));
-
-		Reset();
-	}
-
-	void Update(const Matrix4x4& viewProjectionMatrix) {
-		const Matrix4x4 worldMatrix = MakeAffineMatrix(
-			transform_.scale, transform_.rotate, transform_.translate);
-		transformationData_->WVP = Multiply(worldMatrix, viewProjectionMatrix);
-		transformationData_->World = worldMatrix;
-	}
-
-	void Draw(
-		ID3D12GraphicsCommandList* commandList,
-		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle,
-		D3D12_GPU_VIRTUAL_ADDRESS lightAddress) {
-		commandList->SetGraphicsRootConstantBufferView(
-			0, materialResource_->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootConstantBufferView(3, lightAddress);
-		commandList->SetGraphicsRootDescriptorTable(2, textureHandle);
-		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
-		commandList->SetGraphicsRootConstantBufferView(
-			1, transformationResource_->GetGPUVirtualAddress());
-		commandList->DrawInstanced(vertexCount_, 1, 0, 0);
-	}
-
-	void Reset() {
-		transform_ = {
-			{0.5f, 0.5f, 0.5f},
-			{0.0f, 0.0f, 0.0f},
-			{0.0f, 0.0f, 0.0f},
-		};
-		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialData_->enableLighting = true;
-		materialData_->uvTransform = MakeIdentity4x4();
-		transformationData_->WVP = MakeIdentity4x4();
-		transformationData_->World = MakeIdentity4x4();
-	}
-
-	void CreateModelVertices() {
-		// OBJファイルから頂点情報を読み込む
-		const ModelData modelData =
-			LoadObjFile("Resources", "axis.obj");
-		textureFilePath_ = modelData.material.textureFilePath;
-		// 読み込んだ頂点数を保存する
-		vertexCount_ =
-			static_cast<uint32_t>(modelData.vertices.size());
-
-		// 頂点バッファを作成する
-		const size_t vertexBufferSize =
-			sizeof(VertexData) * modelData.vertices.size();
-
-		vertexResource_ =
-			dxCommon_->CreateBufferResource(vertexBufferSize);
-
-		// 頂点バッファビューを設定する
-		vertexBufferView_.BufferLocation =
-			vertexResource_->GetGPUVirtualAddress();
-
-		vertexBufferView_.SizeInBytes =
-			static_cast<UINT>(vertexBufferSize);
-
-		vertexBufferView_.StrideInBytes =
-			sizeof(VertexData);
-
-		// 頂点バッファへモデルの頂点データをコピーする
-		VertexData* vertexData = nullptr;
-
-		const HRESULT hr = vertexResource_->Map(
-			0,
-			nullptr,
-			reinterpret_cast<void**>(&vertexData));
-
-		assert(SUCCEEDED(hr));
-
-		std::memcpy(
-			vertexData,
-			modelData.vertices.data(),
-			vertexBufferSize);
-	}
-
-	void Finalize() {
-		vertexResource_.Reset();
-		materialResource_.Reset();
-		transformationResource_.Reset();
-	}
-
-} // namespace LegacyObject3d
+// namespace LegacyObject3d {
+// 	// 使用するデータと関数の宣言
+//     DirectXCommon* dxCommon_ = nullptr;
+// 	ModelData LoadObjFile(const std::string& directoryPath, const std::string& filename);
+//
+// 	MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
+//
+//
+// 	void Initialize(DirectXCommon* dxCommon);
+// 	void Update(const Matrix4x4& viewProjectionMatrix);
+// 	void Draw(
+// 		ID3D12GraphicsCommandList* commandList,
+// 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle,
+// 		D3D12_GPU_VIRTUAL_ADDRESS lightAddress);
+// 	void Reset();
+//
+//
+// 	void CreateModelVertices();
+//
+// 	uint32_t vertexCount_ = 0;
+//
+// 	Transform transform_{};
+// 	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
+// 	D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
+// 	Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+// 	Material* materialData_ = nullptr;
+// 	Microsoft::WRL::ComPtr<ID3D12Resource> transformationResource_;
+// 	TransformationMatrix* transformationData_ = nullptr;
+//
+// 	std::string textureFilePath_;
+//
+// 	Transform& GetTransform() { return transform_; }
+// 	Material& GetMaterial() { return *materialData_; }
+// 	const std::string& GetTextureFilePath() {
+// 		return textureFilePath_;
+// 	}
+//
+// 	// 処理の実装
+//
+//
+// 	ModelData LoadObjFile(
+// 		const std::string& directoryPath,
+// 		const std::string& filename) {
+//
+// 		ModelData modelData;
+// 		std::vector<Vector4> positions;
+// 		std::vector<Vector3> normals;
+// 		std::vector<Vector2> texcoords;
+// 		std::string line;
+//
+// 		std::ifstream file(directoryPath + "/" + filename);
+// 		assert(file.is_open());
+//
+// 		while (std::getline(file, line)) {
+// 			std::string identifier;
+// 			std::istringstream s(line);
+// 			s >> identifier;
+//
+// 			if (identifier == "v") {
+// 				Vector4 position;
+// 				s >> position.x >> position.y >> position.z;
+// 				position.x *= -1.0f;
+// 				position.w = 1.0f;
+// 				positions.push_back(position);
+//
+// 			} else if (identifier == "vt") {
+// 				Vector2 texcoord;
+// 				s >> texcoord.x >> texcoord.y;
+// 				texcoord.y = 1.0f - texcoord.y;
+// 				texcoords.push_back(texcoord);
+//
+// 			} else if (identifier == "vn") {
+// 				Vector3 normal;
+// 				s >> normal.x >> normal.y >> normal.z;
+// 				normal.x *= -1.0f;
+// 				normals.push_back(normal);
+//
+// 			} else if (identifier == "f") {
+// 				VertexData triangle[3];
+// 				for (uint32_t faceVertex = 0;
+// 					faceVertex < 3;
+// 					++faceVertex) {
+//
+// 					std::string vertexDefinition;
+// 					s >> vertexDefinition;
+//
+// 					std::istringstream v(vertexDefinition);
+// 					uint32_t elementIndices[3];
+//
+// 					for (uint32_t element = 0;
+// 						element < 3;
+// 						++element) {
+//
+// 						std::string index;
+// 						std::getline(v, index, '/');
+// 						elementIndices[element] = std::stoi(index);
+// 					}
+//
+// 					const Vector4 position =
+// 						positions[elementIndices[0] - 1];
+// 					const Vector2 texcoord =
+// 						texcoords[elementIndices[1] - 1];
+// 					const Vector3 normal =
+// 						normals[elementIndices[2] - 1];
+//
+// 					triangle[faceVertex] = {
+// 						position,
+// 						texcoord,
+// 						normal,
+// 					};
+//
+// 				}
+// 				modelData.vertices.push_back(triangle[2]);
+// 				modelData.vertices.push_back(triangle[1]);
+// 				modelData.vertices.push_back(triangle[0]);
+// 			} else if (identifier == "mtllib") {
+// 				// materialTemplateLibraryファイルの名前を取得する
+// 				std::string materialFilename;
+// 				s >> materialFilename;
+// 				// 基本的にobjファイルと同一階層にmtlは存在させるので、ディレクトリ名とファイル名を渡す
+// 				modelData.material = LoadMaterialTemplateFile(directoryPath, materialFilename);
+// 			}
+// 		}
+//
+// 		return modelData;
+// 	}
+//
+// 	MaterialData LoadMaterialTemplateFile(
+// 		const std::string& directoryPath,
+// 		const std::string& filename) {
+// 		MaterialData materialData; // 構造するMaterialData
+// 		std::string line; // ファイルから読み込んだ1行を格納するもの
+// 		std::ifstream file(directoryPath + "/" + filename); // ファイルを開く
+// 		assert(file.is_open()); // とりあえず開けなかったら止める
+//
+// 		while (std::getline(file, line)) {
+// 			std::string identifier;
+// 			std::istringstream s(line);
+// 			s >> identifier;
+//
+// 			// identifierに応じた処理
+// 			if (identifier == "map_Kd") {
+// 				std::string textureFilename;
+// 				s >> textureFilename;
+// 				// 連結してファイルパスにする
+// 				materialData.textureFilePath = directoryPath + "/" + textureFilename;
+// 			}
+// 		}
+//
+// 		return materialData;
+// 	}
+//
+// 	void Initialize(DirectXCommon* dxCommon) {
+//         dxCommon_ = dxCommon;
+// 		CreateModelVertices();
+//
+// 		materialResource_ = dxCommon_->CreateBufferResource(sizeof(Material));
+// 		HRESULT hr = materialResource_->Map(
+// 			0, nullptr, reinterpret_cast<void**>(&materialData_));
+// 		assert(SUCCEEDED(hr));
+//
+// 		transformationResource_ =
+// 			dxCommon_->CreateBufferResource(sizeof(TransformationMatrix));
+// 		hr = transformationResource_->Map(
+// 			0, nullptr, reinterpret_cast<void**>(&transformationData_));
+// 		assert(SUCCEEDED(hr));
+//
+// 		Reset();
+// 	}
+//
+// 	void Update(const Matrix4x4& viewProjectionMatrix) {
+// 		const Matrix4x4 worldMatrix = MakeAffineMatrix(
+// 			transform_.scale, transform_.rotate, transform_.translate);
+// 		transformationData_->WVP = Multiply(worldMatrix, viewProjectionMatrix);
+// 		transformationData_->World = worldMatrix;
+// 	}
+//
+// 	void Draw(
+// 		ID3D12GraphicsCommandList* commandList,
+// 		D3D12_GPU_DESCRIPTOR_HANDLE textureHandle,
+// 		D3D12_GPU_VIRTUAL_ADDRESS lightAddress) {
+// 		commandList->SetGraphicsRootConstantBufferView(
+// 			0, materialResource_->GetGPUVirtualAddress());
+// 		commandList->SetGraphicsRootConstantBufferView(3, lightAddress);
+// 		commandList->SetGraphicsRootDescriptorTable(2, textureHandle);
+// 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
+// 		commandList->SetGraphicsRootConstantBufferView(
+// 			1, transformationResource_->GetGPUVirtualAddress());
+// 		commandList->DrawInstanced(vertexCount_, 1, 0, 0);
+// 	}
+//
+// 	void Reset() {
+// 		transform_ = {
+// 			{0.5f, 0.5f, 0.5f},
+// 			{0.0f, 0.0f, 0.0f},
+// 			{0.0f, 0.0f, 0.0f},
+// 		};
+// 		materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+// 		materialData_->enableLighting = true;
+// 		materialData_->uvTransform = MakeIdentity4x4();
+// 		transformationData_->WVP = MakeIdentity4x4();
+// 		transformationData_->World = MakeIdentity4x4();
+// 	}
+//
+// 	void CreateModelVertices() {
+// 		// OBJファイルから頂点情報を読み込む
+// 		const ModelData modelData =
+// 			LoadObjFile("Resources", "axis.obj");
+// 		textureFilePath_ = modelData.material.textureFilePath;
+// 		// 読み込んだ頂点数を保存する
+// 		vertexCount_ =
+// 			static_cast<uint32_t>(modelData.vertices.size());
+//
+// 		// 頂点バッファを作成する
+// 		const size_t vertexBufferSize =
+// 			sizeof(VertexData) * modelData.vertices.size();
+//
+// 		vertexResource_ =
+// 			dxCommon_->CreateBufferResource(vertexBufferSize);
+//
+// 		// 頂点バッファビューを設定する
+// 		vertexBufferView_.BufferLocation =
+// 			vertexResource_->GetGPUVirtualAddress();
+//
+// 		vertexBufferView_.SizeInBytes =
+// 			static_cast<UINT>(vertexBufferSize);
+//
+// 		vertexBufferView_.StrideInBytes =
+// 			sizeof(VertexData);
+//
+// 		// 頂点バッファへモデルの頂点データをコピーする
+// 		VertexData* vertexData = nullptr;
+//
+// 		const HRESULT hr = vertexResource_->Map(
+// 			0,
+// 			nullptr,
+// 			reinterpret_cast<void**>(&vertexData));
+//
+// 		assert(SUCCEEDED(hr));
+//
+// 		std::memcpy(
+// 			vertexData,
+// 			modelData.vertices.data(),
+// 			vertexBufferSize);
+// 	}
+//
+// 	void Finalize() {
+// 		vertexResource_.Reset();
+// 		materialResource_.Reset();
+// 		transformationResource_.Reset();
+// 	}
+//
+// } // namespace LegacyObject3d
 
 // ============================================================================
 // 10. 2Dスプライトの更新と描画
@@ -1072,7 +1072,7 @@ namespace Game {
 		Finalize();
 		// 描画リソース → 入力 → DirectX → ウィンドウの順で破棄する。
 		DirectionalLight::Finalize();
-		LegacyObject3d::Finalize();
+		// LegacyObject3d::Finalize(); // Object3dのComPtrによる解放へ移植済み。
 	
 		// 旧共通部の解放は不要。新クラスのComPtrが解放する。
 		// LegacyObject3dCommon::Finalize();
@@ -1144,10 +1144,10 @@ namespace Game {
 		// LegacyObject3dCommon::Initialize(dxCommon);
 		// テクスチャマネージャの初期化
 		TextureManager::GetInstance()->Initialize(dxCommon);
-		LegacyObject3d::Initialize(dxCommon);
+		// LegacyObject3d::Initialize(dxCommon); // 新クラスの初期化へ移植済み。
 
 		// 初期シーンで使用する3Dオブジェクトの生成と初期化。
-		// 今回は準備まで。画面への描画は既存処理を使用する。
+		// 06_03: モデル読み込み・バッファ作成・テクスチャ登録を行う。
 		object3d = new Object3d();
 		object3d->Initialize(object3dCommon);
 		
@@ -1159,7 +1159,7 @@ namespace Game {
 
 		textureManager->LoadTexture("Resources/uvChecker.png");
 		textureManager->LoadTexture("Resources/monsterBall.png");
-		textureManager->LoadTexture(LegacyObject3d::GetTextureFilePath());
+		textureManager->LoadTexture(object3d->GetTextureFilePath());
 
 		// 3Dモデルの描画で使用するテクスチャ番号
 		uvCheckerTexture =
@@ -1168,7 +1168,7 @@ namespace Game {
 
 		monsterBallTexture =
 			textureManager->GetTextureIndexByFilePath(
-				LegacyObject3d::GetTextureFilePath());
+				object3d->GetTextureFilePath());
 
 		// 新しいスプライトクラスの生成と初期化
 		for (uint32_t i = 0; i < 5; ++i) {
@@ -1231,9 +1231,9 @@ namespace Game {
 		ImGui::NewFrame();
 		ImGui::Begin("Settings");
 
-		ImGui::Checkbox(
-			"Use Debug Camera",
-			&useDebugCamera);
+		// 06_03ではObject3d内のカメラを使用する。
+		ImGui::DragFloat3("Camera Position##Object3d", &object3d->GetCameraTransform().translate.x, 0.1f);
+		ImGui::DragFloat3("Camera Rotation##Object3d", &object3d->GetCameraTransform().rotate.x, 0.01f);
 
 		if (ImGui::Button("Play Sound")) {
 			Audio::PlayWave(soundData);
@@ -1243,25 +1243,25 @@ namespace Game {
 			"Sphere", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::DragFloat3(
 				"Translate##Sphere",
-				&LegacyObject3d::GetTransform().translate.x,
+				&object3d->GetTransform().translate.x,
 				0.01f);
 			ImGui::DragFloat3(
 				"Rotate##Sphere",
-				&LegacyObject3d::GetTransform().rotate.x,
+				&object3d->GetTransform().rotate.x,
 				0.01f);
 			ImGui::DragFloat3(
 				"Scale##Sphere",
-				&LegacyObject3d::GetTransform().scale.x,
+				&object3d->GetTransform().scale.x,
 				0.01f);
 			ImGui::ColorEdit4(
 				"Color##Sphere",
-				&LegacyObject3d::GetMaterial().color.x);
+				&object3d->GetMaterial().color.x);
 			bool lighting =
-				LegacyObject3d::GetMaterial().enableLighting != 0;
+				object3d->GetMaterial().enableLighting != 0;
 			if (ImGui::Checkbox("Enable Lighting##Sphere", &lighting)) {
-				LegacyObject3d::GetMaterial().enableLighting = lighting ? 1 : 0;
+				object3d->GetMaterial().enableLighting = lighting ? 1 : 0;
 			}
-			ImGui::Checkbox("Use Monster Ball", &useMonsterBall);
+			// ImGui::Checkbox("Use Monster Ball", &useMonsterBall); // 画像はMTLの指定を使用。
 		}
 
 		ImGui::Separator();
@@ -1348,46 +1348,48 @@ namespace Game {
 			"Directional Light", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::ColorEdit4(
 				"Color##Light",
-				&DirectionalLight::GetData().color.x);
+				&object3d->GetDirectionalLight().color.x);
 			ImGui::DragFloat3(
 				"Direction##Light",
-				&DirectionalLight::GetData().direction.x,
+				&object3d->GetDirectionalLight().direction.x,
 				0.01f,
 				-1.0f,
 				1.0f);
 			ImGui::DragFloat(
 				"Intensity##Light",
-				&DirectionalLight::GetData().intensity,
+				&object3d->GetDirectionalLight().intensity,
 				0.01f,
 				0.0f,
 				10.0f);
 		}
 
 		if (ImGui::Button("Reset")) {
-			LegacyObject3d::Reset();
+			object3d->Reset();
 			sprite->Reset();
 			DirectionalLight::Reset();
 		}
 		ImGui::End();
 #endif
 
-		const Matrix4x4 cameraMatrix = MakeAffineMatrix(
-			cameraTransform.scale,
-			cameraTransform.rotate,
-			cameraTransform.translate);
-		const Matrix4x4 viewMatrix = Inverse(cameraMatrix);
-		const Matrix4x4 projectionMatrix = MakePerspectiveFovMatrix(
-			0.45f,
-			static_cast<float>(WinApp::kClientWidth) / WinApp::kClientHeight,
-			0.1f,
-			100.0f);
-		const Matrix4x4 viewProjectionMatrix =
-			useDebugCamera
-			? Multiply(
-				DebugCamera::GetViewMatrix(),
-				DebugCamera::GetProjectionMatrix())
-			: Multiply(viewMatrix, projectionMatrix);
-		LegacyObject3d::Update(viewProjectionMatrix);
+// 		const Matrix4x4 cameraMatrix = MakeAffineMatrix(
+// 			cameraTransform.scale,
+// 			cameraTransform.rotate,
+// 			cameraTransform.translate);
+// 		const Matrix4x4 viewMatrix = Inverse(cameraMatrix);
+// 		const Matrix4x4 projectionMatrix = MakePerspectiveFovMatrix(
+// 			0.45f,
+// 			static_cast<float>(WinApp::kClientWidth) / WinApp::kClientHeight,
+// 			0.1f,
+// 			100.0f);
+// 		const Matrix4x4 viewProjectionMatrix =
+// 			useDebugCamera
+// 			? Multiply(
+// 				DebugCamera::GetViewMatrix(),
+// 				DebugCamera::GetProjectionMatrix())
+// 			: Multiply(viewMatrix, projectionMatrix);
+// 		LegacyObject3d::Update(viewProjectionMatrix);
+		// 06_03: カメラと座標変換行列はObject3d自身で更新する。
+		object3d->Update();
 		// 全スプライトを更新
 		for (Sprite* currentSprite : sprites) {
 			currentSprite->Update(
@@ -1404,15 +1406,18 @@ namespace Game {
 		// 3D全体の描画ルールを設定してから個々のモデルを描画する。
 		object3dCommon->SetupDraw();
 
-		const auto sphereTexture =
-			TextureManager::GetInstance()->GetSrvHandleGPU(
-				useMonsterBall
-				? monsterBallTexture
-				: uvCheckerTexture);
-		LegacyObject3d::Draw(
-			commandList,
-			sphereTexture,
-			DirectionalLight::GetGPUVirtualAddress());
+// 		const auto sphereTexture =
+// 			TextureManager::GetInstance()->GetSrvHandleGPU(
+// 				useMonsterBall
+// 				? monsterBallTexture
+// 				: uvCheckerTexture);
+// 		LegacyObject3d::Draw(
+// 			commandList,
+// 			sphereTexture,
+// 			DirectionalLight::GetGPUVirtualAddress());
+//
+		// テクスチャと平行光源もObject3d内部のデータを使って描画する。
+		object3d->Draw();
 		// スプライト共通の描画設定
 		spriteCommon->SetupDraw();
 
