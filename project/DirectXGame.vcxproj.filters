@@ -204,4 +204,12 @@
       <Filter>engine\graphics\model</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="engine\graphics\model\ModelManager.cpp">
+      <Filter>engine\graphics\model</Filter>
+    </ClCompile>
+    <ClInclude Include="engine\graphics\model\ModelManager.h">
+      <Filter>engine\graphics\model</Filter>
+    </ClInclude>
+  </ItemGroup>
 </Project>

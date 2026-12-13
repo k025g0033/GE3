@@ -35,8 +35,8 @@ public: // Object3dから移植したデータ型
         Matrix4x4 uvTransform;
     };
 public:
-    // 06_04では従来のplane.objを読み込む。複数ファイルへの対応は次の段階。
-    void Initialize(ModelCommon* modelCommon);
+    // 06_05: ディレクトリとファイル名を受け取ってモデルを読み込む。
+    void Initialize(ModelCommon* modelCommon, const std::string& directoryPath, const std::string& filename);
     // 頂点・マテリアル・テクスチャを設定して描画する。
     void Draw();
     void Reset();
