@@ -40,6 +40,9 @@
     <Filter Include="engine\graphics\object3d">
       <UniqueIdentifier>{24016039-DCDC-4CB2-9064-84C2B04FE163}</UniqueIdentifier>
     </Filter>
+    <Filter Include="engine\graphics\model">
+      <UniqueIdentifier>{0FC67CFA-AC6C-4976-BF99-5B2CA4B4FD61}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="application\main.cpp">
@@ -185,6 +188,20 @@
     </ClInclude>
     <ClInclude Include="engine\graphics\object3d\Object3dCommon.h">
       <Filter>engine\graphics\object3d</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="engine\graphics\model\Model.cpp">
+      <Filter>engine\graphics\model</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\graphics\model\ModelCommon.cpp">
+      <Filter>engine\graphics\model</Filter>
+    </ClCompile>
+    <ClInclude Include="engine\graphics\model\Model.h">
+      <Filter>engine\graphics\model</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\graphics\model\ModelCommon.h">
+      <Filter>engine\graphics\model</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
