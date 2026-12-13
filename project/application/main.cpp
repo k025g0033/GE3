@@ -47,7 +47,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "Object3dCommon.h"
 #include "Object3d.h"
 #include "Model.h"
-#include "ModelCommon.h"
+#include "ModelManager.h"
 
 // このcpp内で数学関数を短い名前で使う
 using namespace MathFunctions;
@@ -1024,9 +1024,9 @@ namespace Game {
 	// 3D共通部は基盤、個々のオブジェクトはシーンが所有する。
 	Object3dCommon* object3dCommon = nullptr;
 	Object3d* object3d = nullptr;
-	// 2つの配置が同じ見た目を共有する。モデルはGame側で所有する。
+	// 2つの配置で異なるモデルを使う。モデルはModelManager側で所有する。
 	Object3d* object3d2 = nullptr;
-	ModelCommon* modelCommon = nullptr;
+	// ModelCommonの所有権はModelManagerへ移管。
 	Model* model = nullptr;
 
 	// 入力クラスのポインタ
@@ -1104,10 +1104,9 @@ namespace Game {
 		delete object3d;
 		object3d = nullptr;
 		// 借り手を解放してからモデルと共通部を解放する。
-		delete model;
+		// modelは借用ポインタ。モデル本体はマネージャがまとめて解放する。
 		model = nullptr;
-		delete modelCommon;
-		modelCommon = nullptr;
+		ModelManager::Finalize();
 		delete object3dCommon;
 		object3dCommon = nullptr;
 
@@ -1141,9 +1140,8 @@ namespace Game {
 		// 3D共通部を先に初期化し、DirectX基盤を貸し出す。
 		object3dCommon = new Object3dCommon();
 		object3dCommon->Initialize(dxCommon);
-		// モデル共通部も基盤の初期化後に生成する。
-		modelCommon = new ModelCommon();
-		modelCommon->Initialize(dxCommon);
+		// モデルマネージャが共通部を所有し、基盤の初期化後に生成する。
+		ModelManager::GetInstance()->Initialize(dxCommon);
 
 		// スプライト共通部の生成と初期化
 		spriteCommon = new SpriteCommon();
@@ -1166,13 +1164,15 @@ namespace Game {
 		// 06_03: モデル読み込み・バッファ作成・テクスチャ登録を行う。
 		object3d = new Object3d();
 		object3d->Initialize(object3dCommon);
-		// 見た目を1つ読み込み、各配置から借りる。
-		model = new Model();
-		model->Initialize(modelCommon);
-		object3d->SetModel(model);
+		// 見た目を一括管理へ登録し、各配置から借りる。
+		// 複数のOBJを一括登録し、ファイル名で使い分ける。
+		ModelManager::GetInstance()->LoadModel("plane.obj");
+		ModelManager::GetInstance()->LoadModel("axis.obj");
+		model = ModelManager::GetInstance()->FindModel("plane.obj");
+		object3d->SetModel("plane.obj");
 		object3d2 = new Object3d();
 		object3d2->Initialize(object3dCommon);
-		object3d2->SetModel(model);
+		object3d2->SetModel("axis.obj");
 		object3d2->SetTranslate({3.0f, 0.0f, 0.0f});
 		object3d2->SetRotate({0.0f, 0.0f, 0.3f});
 		
@@ -1391,6 +1391,7 @@ namespace Game {
 		if (ImGui::Button("Reset")) {
 			object3d->Reset();
 			model->Reset();
+			ModelManager::GetInstance()->FindModel("axis.obj")->Reset();
 			object3d2->Reset();
 			object3d2->SetTranslate({3.0f, 0.0f, 0.0f});
 			object3d2->SetRotate({0.0f, 0.0f, 0.3f});

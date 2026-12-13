@@ -10,12 +10,12 @@
 using namespace MathFunctions;
 
 // モデルの見た目に関する初期化をObject3dから移植。
-void Model::Initialize(ModelCommon* modelCommon) {
+void Model::Initialize(ModelCommon* modelCommon, const std::string& directoryPath, const std::string& filename) {
     assert(modelCommon && modelCommon->GetDxCommon());
     assert(modelCommon_ == nullptr);
     modelCommon_ = modelCommon;
-    // モデル読み込み。06_03から引き続きplane.objを使用する。
-    modelData_ = LoadObjFile("Resources", "plane.obj");
+    // 指定されたOBJファイルを読み込む。
+    modelData_ = LoadObjFile(directoryPath, filename);
     CreateVertexData();
     CreateMaterialData();
     // MTLに記載された画像を一括管理へ登録する。

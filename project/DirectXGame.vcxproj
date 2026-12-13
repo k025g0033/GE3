@@ -264,4 +264,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="engine\graphics\model\Model.h" />
     <ClInclude Include="engine\graphics\model\ModelCommon.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="engine\graphics\model\ModelManager.cpp" />
+    <ClInclude Include="engine\graphics\model\ModelManager.h" />
+  </ItemGroup>
 </Project>

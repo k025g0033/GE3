@@ -42,6 +42,8 @@ public: // メンバ関数
     DirectionalLight& GetDirectionalLight() { return *directionalLightData_; }
     // 見た目を借りる。モデルが未設定なら描画しない。
     void SetModel(Model* model) { model_ = model; }
+    // 読み込み済みモデルをファイル名で検索して割り当てる。
+    void SetModel(const std::string& filePath);
     void SetScale(const Vector3& scale) { transform_.scale = scale; }
     void SetRotate(const Vector3& rotate) { transform_.rotate = rotate; }
     void SetTranslate(const Vector3& translate) { transform_.translate = translate; }

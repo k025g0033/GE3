@@ -2,6 +2,7 @@
 #include "Object3dCommon.h"
 #include "DirectXCommon.h"
 #include "Model.h"
+#include "ModelManager.h"
 #include "WinApp.h"
 #include "MathFunctions.h"
 #include <cassert>
@@ -86,3 +87,8 @@ void Object3d::Draw() {
 
 
 // MTL読み込みもModel.cppへ移植済み。
+
+// 資料のオーバーロード。未登録の名前ならモデル未設定になる。
+void Object3d::SetModel(const std::string& filePath) {
+    model_ = ModelManager::GetInstance()->FindModel(filePath);
+}
