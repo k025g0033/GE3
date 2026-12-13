@@ -37,6 +37,9 @@
     <Filter Include="engine\graphics\texture">
       <UniqueIdentifier>{8373E6DE-F358-5C3F-AD4B-61E6E5223828}</UniqueIdentifier>
     </Filter>
+    <Filter Include="engine\graphics\object3d">
+      <UniqueIdentifier>{24016039-DCDC-4CB2-9064-84C2B04FE163}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="application\main.cpp">
@@ -168,6 +171,20 @@
     </ClCompile>
     <ClInclude Include="engine\base\D3DResourceLeakChecker.h">
       <Filter>engine\base</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="engine\graphics\object3d\Object3d.cpp">
+      <Filter>engine\graphics\object3d</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\graphics\object3d\Object3dCommon.cpp">
+      <Filter>engine\graphics\object3d</Filter>
+    </ClCompile>
+    <ClInclude Include="engine\graphics\object3d\Object3d.h">
+      <Filter>engine\graphics\object3d</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\graphics\object3d\Object3dCommon.h">
+      <Filter>engine\graphics\object3d</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
