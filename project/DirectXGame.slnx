@@ -10,13 +10,13 @@
     <File Path=".editorconfig" />
   </Folder>
 
-  <Project Path="DirectXGame.vcxproj"
-           Id="a7fe3062-5b4d-4052-9dbf-fa88b6b04626" />
-
   <Folder Name="/externals/">
-    <Project Path="externals/DirectXTex/DirectXTex_Desktop_2022_Win10.vcxproj"
-             Id="371b9fa9-4c90-4ac6-a123-aced756d6c77">
-      <BuildType Solution="Development|*" Project="Development" />
-    </Project>
+    <Project Path="externals/DirectXTex/DirectXTex_Desktop_2022_Win10.vcxproj" Id="371b9fa9-4c90-4ac6-a123-aced756d6c77" />
   </Folder>
+  <Project Path="DirectXGame.vcxproj" Id="a7fe3062-5b4d-4052-9dbf-fa88b6b04626">
+    <BuildDependency Project="externals/imgui/imgui.vcxproj" />
+  </Project>
+  <Project Path="externals/imgui/imgui.vcxproj" Id="a469f28c-28f5-4483-be2d-11dadd4846f4">
+    <BuildType Solution="Development|*" Project="Release" />
+  </Project>
 </Solution>
