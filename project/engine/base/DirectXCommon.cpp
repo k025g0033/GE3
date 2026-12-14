@@ -237,8 +237,20 @@ void DirectXCommon::InitializeImGui() {
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
     ImGui_ImplWin32_Init(winApp_->GetHwnd());
-    ImGui_ImplDX12_Init(device_.Get(), 2, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
-        srvDescriptorHeap_.Get(), GetSRVCPUDescriptorHandle(0), GetSRVGPUDescriptorHandle(0));
+	// 現在のImGuiは初期化情報を構造体で渡す
+	ImGui_ImplDX12_InitInfo initInfo{};
+	initInfo.Device = device_.Get();
+	initInfo.CommandQueue = commandQueue_.Get();
+	initInfo.NumFramesInFlight = 2;
+	initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	initInfo.SrvDescriptorHeap = srvDescriptorHeap_.Get();
+
+	// 既存のImGui用SRV（0番）を使用する
+	initInfo.LegacySingleSrvCpuDescriptor = GetSRVCPUDescriptorHandle(0);
+	initInfo.LegacySingleSrvGpuDescriptor = GetSRVGPUDescriptorHandle(0);
+
+	const bool initialized = ImGui_ImplDX12_Init(&initInfo);
+	assert(initialized);
     ImGui::GetIO().Fonts->Build();
 #endif
 }
