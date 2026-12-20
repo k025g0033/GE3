@@ -1,4 +1,4 @@
-#include "Model.h"
+﻿#include "Model.h"
 #include "ModelCommon.h"
 #include "DirectXCommon.h"
 #include "TextureManager.h"
@@ -22,7 +22,7 @@ void Model::Initialize(ModelCommon* modelCommon, const std::string& directoryPat
     auto* textureManager = TextureManager::GetInstance();
     textureManager->LoadTexture(modelData_.material.textureFilePath);
     // 描画中に文字列で検索しないよう、番号を記録しておく。
-    modelData_.material.textureIndex = textureManager->GetTextureIndexByFilePath(modelData_.material.textureFilePath);
+    modelData_.material.textureIndex = textureManager->GetSrvIndex(modelData_.material.textureFilePath);
     Reset();
 }
 
@@ -40,7 +40,7 @@ void Model::Draw() {
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
     commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
     commandList->SetGraphicsRootDescriptorTable(2,
-        TextureManager::GetInstance()->GetSrvHandleGPU(modelData_.material.textureIndex));
+        TextureManager::GetInstance()->GetSrvHandleGPU(modelData_.material.textureFilePath));
     commandList->DrawInstanced(static_cast<UINT>(modelData_.vertices.size()), 1, 0, 0);
 }
 

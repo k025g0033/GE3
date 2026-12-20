@@ -1,4 +1,4 @@
-#include "DirectXCommon.h"
+﻿#include "DirectXCommon.h"
 #include <cassert>
 #include <format>
 #include "Logger.h"
@@ -6,7 +6,7 @@
 #include "externals/DirectXTex/d3dx12.h"
 #include <vector>
 #include <thread>
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
 #include "externals/imgui/imgui.h"
 #include "externals/imgui/imgui_impl_dx12.h"
 #include "externals/imgui/imgui_impl_win32.h"
@@ -201,13 +201,13 @@ Microsoft::WRL::ComPtr<ID3D12DescriptorHeap>
 
 void DirectXCommon::InitializeDescriptorHeaps() {
     descriptorSizeRTV_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-    descriptorSizeSRV_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+// SRV管理へ移動:     descriptorSizeSRV_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     descriptorSizeDSV_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
     rtvDescriptorHeap_ = CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 2);
-	srvDescriptorHeap_ = CreateDescriptorHeap(
-		D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-		kMaxSRVCount,
-		true);
+// 	srvDescriptorHeap_ = CreateDescriptorHeap(
+// 		D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+// 		kMaxSRVCount,
+// 		true);
     dsvDescriptorHeap_ = CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1);
 }
 
@@ -232,7 +232,7 @@ void DirectXCommon::InitializeDxc() {
 }
 
 void DirectXCommon::InitializeImGui() {
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
@@ -269,16 +269,16 @@ D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetGPUDescriptorHandle(
     return handle;
 }
 
-D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVCPUDescriptorHandle(uint32_t index) const {
-	assert(index < kMaxSRVCount);
-    return GetCPUDescriptorHandle(srvDescriptorHeap_.Get(), descriptorSizeSRV_, index);
-}
-
-D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVGPUDescriptorHandle(uint32_t index) const {
-	assert(index < kMaxSRVCount);
-    return GetGPUDescriptorHandle(srvDescriptorHeap_.Get(), descriptorSizeSRV_, index);
-}
-
+// D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVCPUDescriptorHandle(uint32_t index) const {
+// 	assert(index < kMaxSRVCount);
+//     return GetCPUDescriptorHandle(srvDescriptorHeap_.Get(), descriptorSizeSRV_, index);
+// }
+// 
+// D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVGPUDescriptorHandle(uint32_t index) const {
+// 	assert(index < kMaxSRVCount);
+//     return GetGPUDescriptorHandle(srvDescriptorHeap_.Get(), descriptorSizeSRV_, index);
+// }
+// 
 // 描画前処理: 描画先へ切り替え、色・深度をクリアして描画範囲を設定する。
 void DirectXCommon::PreDraw() {
 		const UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
@@ -299,8 +299,9 @@ void DirectXCommon::PreDraw() {
 		commandList_->ClearDepthStencilView(
 			dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 		// 描画で使用するSRVヒープを設定する。
-        ID3D12DescriptorHeap* heaps[] = { srvDescriptorHeap_.Get() };
-        commandList_->SetDescriptorHeaps(1, heaps);
+// SRVヒープの設定はSrvManager::PreDrawへ移動。
+//        ID3D12DescriptorHeap* heaps[] = { srvDescriptorHeap_.Get() };
+//        commandList_->SetDescriptorHeaps(1, heaps);
         commandList_->RSSetViewports(1, &viewport_);
 		commandList_->RSSetScissorRects(1, &scissorRect_);
 	}
@@ -475,7 +476,7 @@ void DirectXCommon::Finalize() {
 		commandList_.Reset();
 		commandAllocator_.Reset();
 		commandQueue_.Reset();
-		srvDescriptorHeap_.Reset();
+// SRV管理へ移動: 		srvDescriptorHeap_.Reset();
         includeHandler_.Reset();
         dxcCompiler_.Reset();
         dxcUtils_.Reset();

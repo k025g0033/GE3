@@ -1,4 +1,4 @@
-#include "Sprite.h"
+﻿#include "Sprite.h"
 #include "SpriteCommon.h"
 #include "DirectXCommon.h"
 #include "MathFunctions.h"
@@ -10,7 +10,7 @@ using namespace MathFunctions;
 // スプライトの初期化
 void Sprite::Initialize(
 	SpriteCommon* spriteCommon,
-	uint32_t textureIndex) {
+	const std::string& textureFilePath) {
 	assert(spriteCommon);
 
     // 借りてきた共通部を記録
@@ -101,22 +101,12 @@ void Sprite::Initialize(
 	assert(SUCCEEDED(hr));
 
 	// 使用するテクスチャ番号を記録
-	textureIndex_ = textureIndex;
+	textureFilePath_ = textureFilePath;
+	textureIndex_ = textureFilePath.empty() ? UINT32_MAX :
+		TextureManager::GetInstance()->GetSrvIndex(textureFilePath);
 
 	// テクスチャ番号が決まってから初期状態を設定
 	Reset();
-}
-
-// ファイルパスから番号を取得して初期化
-void Sprite::Initialize(
-	SpriteCommon* spriteCommon,
-	const std::string& textureFilePath) {
-
-	const uint32_t textureIndex =
-		TextureManager::GetInstance()->GetTextureIndexByFilePath(
-			textureFilePath);
-
-	Initialize(spriteCommon, textureIndex);
 }
 
 // 更新
@@ -158,7 +148,7 @@ void Sprite::Update(float screenWidth, float screenHeight) {
 	if (textureIndex_ != UINT32_MAX) {
 		// 画像の幅・高さを取得
 		const auto& metadata =
-			TextureManager::GetInstance()->GetMetaData(textureIndex_);
+			TextureManager::GetInstance()->GetMetaData(textureFilePath_);
 
 		const float textureWidth =
 			static_cast<float>(metadata.width);
@@ -221,7 +211,7 @@ void Sprite::Draw(ID3D12GraphicsCommandList* commandList) {
 	commandList->SetGraphicsRootDescriptorTable(
 		2,
 		TextureManager::GetInstance()->GetSrvHandleGPU(
-			textureIndex_));
+			textureFilePath_));
 	commandList->DrawIndexedInstanced(
 		6, 1, 0, 0, 0);
 }
@@ -266,7 +256,7 @@ void Sprite::AdjustTextureSize() {
 	}
 
 	const auto& metadata =
-		TextureManager::GetInstance()->GetMetaData(textureIndex_);
+		TextureManager::GetInstance()->GetMetaData(textureFilePath_);
 
 	textureSize_ = {
 		static_cast<float>(metadata.width),
@@ -278,13 +268,15 @@ void Sprite::AdjustTextureSize() {
 }
 
 // 読み込み済みテクスチャを設定
-void Sprite::SetTextureIndex(uint32_t textureIndex) {
+void Sprite::SetTextureFilePath(const std::string& textureFilePath) {
 	// 有効なテクスチャ番号か確認
-	if (textureIndex != UINT32_MAX) {
-		TextureManager::GetInstance()->GetMetaData(textureIndex);
+	if (!textureFilePath.empty()) {
+		TextureManager::GetInstance()->GetMetaData(textureFilePath);
 	}
 
-	textureIndex_ = textureIndex;
+	textureFilePath_ = textureFilePath;
+	textureIndex_ = textureFilePath.empty() ? UINT32_MAX :
+		TextureManager::GetInstance()->GetSrvIndex(textureFilePath);
 	textureLeftTop_ = { 0.0f, 0.0f };
 	AdjustTextureSize();
 }

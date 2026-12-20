@@ -68,6 +68,7 @@
     <ClCompile Include="engine\graphics\texture\TextureManager.cpp">
       <Filter>engine\graphics\texture</Filter>
     </ClCompile>
+    <ClCompile Include="SrvManager.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\shaders\Object3d.VS.hlsl">
@@ -98,6 +99,7 @@
     <ClInclude Include="engine\graphics\texture\TextureManager.h">
       <Filter>engine\graphics\texture</Filter>
     </ClInclude>
+    <ClInclude Include="SrvManager.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\shaders\Object3d.hlsli">
