@@ -1268,7 +1268,17 @@ namespace Game {
 
 #ifdef USE_IMGUI
 		ImGuiManager::Begin();
+        // 07_04: デモから各ウィジェットの使い方を確認できるようにする
+        static bool showDemoWindow = false;
+        static bool showHelloWindow = false;
+        static bool showFirstTool = false;
+
 		ImGui::Begin("Settings");
+        // 練習用ウィンドウは必要なものだけ表示
+        ImGui::Checkbox("Show Demo Window", &showDemoWindow);
+        ImGui::Checkbox("Hello, world!", &showHelloWindow);
+        ImGui::Checkbox("My First Tool", &showFirstTool);
+
 
 		// 06_03ではObject3d内のカメラを使用する。
 		ImGui::DragFloat3("Camera Position##Object3d", &object3d->GetCameraTransform().translate.x, 0.1f);
@@ -1307,7 +1317,8 @@ namespace Game {
 		if (ImGui::CollapsingHeader("Sprite")) {
 			// 座標の調整
 			Vector2 position = sprite->GetPosition();
-			if (ImGui::DragFloat2("Position##Sprite", &position.x, 1.0f)) {
+			if (ImGui::SliderFloat2("Position##Sprite", &position.x,
+				0.0f, static_cast<float>(WinApp::kClientWidth))) {
 				sprite->SetPosition(position);
 			}
 
@@ -1413,6 +1424,31 @@ namespace Game {
 			DirectionalLight::Reset();
 		}
 		ImGui::End();
+
+        // 資料のHello, world: ウィンドウとスライダーの基本
+        if (showHelloWindow) {
+            ImGui::Begin("Hello, world!", &showHelloWindow);
+            ImGui::Text("This is some useful text.");
+            static float value = 0.0f;
+            ImGui::SliderFloat("float", &value, 0.0f, 1.0f);
+            ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",
+                1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+            ImGui::End();
+        }
+        // 資料のMy First Tool: 色編集と折れ線グラフの練習
+        if (showFirstTool) {
+            ImGui::Begin("My First Tool", &showFirstTool);
+            static ImVec4 color(0.4f, 0.7f, 0.0f, 1.0f);
+            ImGui::ColorEdit4("Color", &color.x);
+            const float samples[] = {0.0f, 0.5f, 1.0f, 0.5f, 0.0f};
+            ImGui::PlotLines("Frame Times", samples, 5);
+            ImGui::Text("Sprite controls are in Settings > Sprite.");
+            ImGui::End();
+        }
+        // BeginとEndの間にデモを追加する（資料9ページ）
+        if (showDemoWindow) {
+            ImGui::ShowDemoWindow(&showDemoWindow);
+        }
 		ImGuiManager::End();
 #endif
 
