@@ -1,4 +1,4 @@
-// 自作クラスを使わず、このファイル内の変数と通常の関数で処理する。
+﻿// 自作クラスを使わず、このファイル内の変数と通常の関数で処理する。
 // 読む順番: 末尾のWinMain → Gameの初期化・更新・描画・終了 → 各機能。
 // namespaceは同名の変数・関数を区別するための名前の整理に使用する。
 #define DIRECTINPUT_VERSION 0x0800
@@ -23,7 +23,7 @@
 #include <utility>
 #include "externals/DirectXTex/DirectXTex.h"
 #include "externals/DirectXTex/d3dx12.h"
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
 #include "externals/imgui/imgui.h"
 #include "externals/imgui/imgui_impl_dx12.h"
 #include "externals/imgui/imgui_impl_win32.h"
@@ -48,6 +48,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "Object3d.h"
 #include "Model.h"
 #include "ModelManager.h"
+#include "SrvManager.h"
 
 // このcpp内で数学関数を短い名前で使う
 using namespace MathFunctions;
@@ -80,7 +81,7 @@ namespace LegacyWinApp {
 	}
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
 		if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
 			return true;
 		}
@@ -1035,6 +1036,9 @@ namespace Game {
 	WinApp* winApp = nullptr;
     DirectXCommon* dxCommon = nullptr;
 
+	// SRV管理
+	SrvManager* srvManager = nullptr;
+
 	Audio::SoundData soundData{};
 
 	// スプライト共通部
@@ -1110,6 +1114,10 @@ namespace Game {
 		delete object3dCommon;
 		object3dCommon = nullptr;
 
+		// SRV管理の解放
+		delete srvManager;
+		srvManager = nullptr;
+
 		// DirectX基盤の終了
 		dxCommon->Finalize();
         delete dxCommon;
@@ -1137,6 +1145,10 @@ namespace Game {
 		// DirectX基盤の初期化
 		dxCommon->Initialize(winApp);
 
+		// SRV管理の生成と初期化
+		srvManager = new SrvManager();
+		srvManager->Initialize(dxCommon);
+
 		// 3D共通部を先に初期化し、DirectX基盤を貸し出す。
 		object3dCommon = new Object3dCommon();
 		object3dCommon->Initialize(dxCommon);
@@ -1157,7 +1169,7 @@ namespace Game {
 		// 旧共通部の初期化はObject3dCommonへ移植済み。
 		// LegacyObject3dCommon::Initialize(dxCommon);
 		// テクスチャマネージャの初期化
-		TextureManager::GetInstance()->Initialize(dxCommon);
+		TextureManager::GetInstance()->Initialize(dxCommon,srvManager);
 		// LegacyObject3d::Initialize(dxCommon); // 新クラスの初期化へ移植済み。
 
 		// 初期シーンで使用する3Dオブジェクトの生成と初期化。
@@ -1188,11 +1200,11 @@ namespace Game {
 
 		// 3Dモデルの描画で使用するテクスチャ番号
 		uvCheckerTexture =
-			textureManager->GetTextureIndexByFilePath(
+			textureManager->GetSrvIndex(
 				"Resources/uvChecker.png");
 
 		monsterBallTexture =
-			textureManager->GetTextureIndexByFilePath(
+			textureManager->GetSrvIndex(
 				model->GetTextureFilePath());
 
 		// 新しいスプライトクラスの生成と初期化
@@ -1250,7 +1262,7 @@ namespace Game {
 			OutputDebugStringW(L"0キーを押した瞬間\n");
 		}
 
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
 		ImGui_ImplDX12_NewFrame();
 		ImGui_ImplWin32_NewFrame();
 		ImGui::NewFrame();
@@ -1436,6 +1448,8 @@ namespace Game {
 		ID3D12GraphicsCommandList* commandList =
 			dxCommon->GetCommandList();
 		dxCommon->PreDraw();
+		// SRVマネージャが所有するヒープを設定
+		srvManager->PreDraw();
 		// 3D全体の描画ルールを設定してから個々のモデルを描画する。
 		object3dCommon->SetupDraw();
 
@@ -1465,7 +1479,7 @@ namespace Game {
 			currentSprite->Draw(commandList);
 		}
 
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
 		ImGui::ShowDemoWindow();
 		ImGui::Render();
 		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
@@ -1476,7 +1490,7 @@ namespace Game {
 
 	// 終了時に一度だけ実行。ImGuiと音声を終了する。
 	void Finalize() {
-#ifdef USE_IMGUI
+#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
 		ImGui_ImplDX12_Shutdown();
 		ImGui_ImplWin32_Shutdown();
 		ImGui::DestroyContext();

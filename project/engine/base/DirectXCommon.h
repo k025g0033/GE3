@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "WinApp.h"
 #include <dxcapi.h>
 
@@ -38,13 +38,15 @@ public:
 	ID3D12GraphicsCommandList* GetCommandList() const { return commandList_.Get(); }
 
     // 0番のSRVはImGui用。テクスチャは1番以降を使う。
-    ID3D12DescriptorHeap* GetSrvDescriptorHeap() const { return srvDescriptorHeap_.Get(); }
+// SRV管理へ移動:     ID3D12DescriptorHeap* GetSrvDescriptorHeap() const { return srvDescriptorHeap_.Get(); }
 
-    D3D12_CPU_DESCRIPTOR_HANDLE GetSRVCPUDescriptorHandle(uint32_t index) const;
-    D3D12_GPU_DESCRIPTOR_HANDLE GetSRVGPUDescriptorHandle(uint32_t index) const;
+// SRV管理へ移動:     D3D12_CPU_DESCRIPTOR_HANDLE GetSRVCPUDescriptorHandle(uint32_t index) const;
+// SRV管理へ移動:     D3D12_GPU_DESCRIPTOR_HANDLE GetSRVGPUDescriptorHandle(uint32_t index) const;
 
-    // SRVの最大数（0番はImGui用）
-    static constexpr uint32_t kMaxSRVCount = 512;
+
+    // SRVマネージャからもヒープ生成を利用する
+    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(
+        D3D12_DESCRIPTOR_HEAP_TYPE type, UINT descriptorCount, bool shaderVisible = false);
 
 private:
     // FPS固定の初期化と、毎フレームの待機。
@@ -69,14 +71,13 @@ private:
     void CreateRenderTargets();
     void CreateDepthStencil(int32_t clientWidth, int32_t clientHeight);
     void CreateFence();
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(
-        D3D12_DESCRIPTOR_HEAP_TYPE type, UINT descriptorCount, bool shaderVisible = false);
+
 
 
     WinApp* winApp_ = nullptr; // 所有権は持たない
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap_;
+// SRV管理へ移動:     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap_;
     uint32_t descriptorSizeRTV_ = 0;
-    uint32_t descriptorSizeSRV_ = 0;
+// SRV管理へ移動:     uint32_t descriptorSizeSRV_ = 0;
     uint32_t descriptorSizeDSV_ = 0;
     Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils_;
     Microsoft::WRL::ComPtr<IDxcCompiler3> dxcCompiler_;

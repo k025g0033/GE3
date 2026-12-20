@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "MathTypes.h"
 #include <d3d12.h>
@@ -38,12 +38,7 @@ public: // メンバ関数
 	// 初期化（テクスチャ番号指定。省略時は画像未設定）
 	void Initialize(
 		SpriteCommon* spriteCommon,
-		uint32_t textureIndex = UINT32_MAX);
-
-	// 初期化（ファイルパス指定）
-	void Initialize(
-		SpriteCommon* spriteCommon,
-		const std::string& textureFilePath);
+		const std::string& textureFilePath = "");
 
 	// 更新
 	void Update(float screenWidth, float screenHeight);
@@ -111,7 +106,7 @@ public: // メンバ関数
 	uint32_t GetTextureIndex() const { return textureIndex_; }
 
 	// 読み込み済みテクスチャを設定
-	void SetTextureIndex(uint32_t textureIndex);
+	void SetTextureFilePath(const std::string& textureFilePath);
 
 private: // メンバ関数
 	// 画像全体のサイズを初期値にする
@@ -153,6 +148,8 @@ private: // メンバ変数
 
 	// 使用するテクスチャ番号。UINT32_MAXは未設定
 	uint32_t textureIndex_ = UINT32_MAX;
+	// getterへ渡す画像ファイルパス
+	std::string textureFilePath_;
 
 	// 更新時にも書き込むための頂点データ
 	VertexData* vertexData_ = nullptr;
