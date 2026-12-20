@@ -164,4 +164,8 @@
       <Filter>engine\graphics\model</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ImGuiManager.cpp"><Filter>engine\base</Filter></ClCompile>
+    <ClInclude Include="ImGuiManager.h"><Filter>engine\base</Filter></ClInclude>
+  </ItemGroup>
 </Project>

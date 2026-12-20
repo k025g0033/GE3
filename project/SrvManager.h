@@ -5,6 +5,8 @@
 class SrvManager
 {
 public:
+	// ImGui初期化へ貸し出すSRVヒープ
+	ID3D12DescriptorHeap* GetDescriptorHeap() const { return descriptorHeap.Get(); }
 	// 初期化
 	void Initialize(DirectXCommon* dxCommon);
 

@@ -15,6 +15,8 @@
 
 class DirectXCommon {
 public:
+    // スワップチェーンのバックバッファ数
+    size_t GetSwapChainResourcesNum() const { return swapChainResources_.size(); }
     // DirectX基盤を生成し、描画に必要なデータを準備する。
     void Initialize(WinApp* winApp);
     // シーン描画の前後に毎フレーム呼び出す。

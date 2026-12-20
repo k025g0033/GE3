@@ -23,7 +23,7 @@
 #include <utility>
 #include "externals/DirectXTex/DirectXTex.h"
 #include "externals/DirectXTex/d3dx12.h"
-#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
+#ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #include "externals/imgui/imgui_impl_dx12.h"
 #include "externals/imgui/imgui_impl_win32.h"
@@ -49,6 +49,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 #include "Model.h"
 #include "ModelManager.h"
 #include "SrvManager.h"
+#include "ImGuiManager.h"
 
 // このcpp内で数学関数を短い名前で使う
 using namespace MathFunctions;
@@ -81,7 +82,7 @@ namespace LegacyWinApp {
 	}
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
+#ifdef USE_IMGUI
 		if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
 			return true;
 		}
@@ -1149,6 +1150,9 @@ namespace Game {
 		srvManager = new SrvManager();
 		srvManager->Initialize(dxCommon);
 
+		// 共通SRV管理を借りてImGuiを初期化
+		ImGuiManager::Initialize(winApp, dxCommon, srvManager);
+
 		// 3D共通部を先に初期化し、DirectX基盤を貸し出す。
 		object3dCommon = new Object3dCommon();
 		object3dCommon->Initialize(dxCommon);
@@ -1262,10 +1266,8 @@ namespace Game {
 			OutputDebugStringW(L"0キーを押した瞬間\n");
 		}
 
-#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
-		ImGui_ImplDX12_NewFrame();
-		ImGui_ImplWin32_NewFrame();
-		ImGui::NewFrame();
+#ifdef USE_IMGUI
+		ImGuiManager::Begin();
 		ImGui::Begin("Settings");
 
 		// 06_03ではObject3d内のカメラを使用する。
@@ -1411,6 +1413,7 @@ namespace Game {
 			DirectionalLight::Reset();
 		}
 		ImGui::End();
+		ImGuiManager::End();
 #endif
 
 // 		const Matrix4x4 cameraMatrix = MakeAffineMatrix(
@@ -1479,10 +1482,8 @@ namespace Game {
 			currentSprite->Draw(commandList);
 		}
 
-#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
-		ImGui::ShowDemoWindow();
-		ImGui::Render();
-		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
+#ifdef USE_IMGUI
+		ImGuiManager::Draw();
 #endif
 
 		dxCommon->PostDraw();
@@ -1490,10 +1491,8 @@ namespace Game {
 
 	// 終了時に一度だけ実行。ImGuiと音声を終了する。
 	void Finalize() {
-#if 0 // SRV管理の移行中はImGuiを一時停止（資料23ページ）
-		ImGui_ImplDX12_Shutdown();
-		ImGui_ImplWin32_Shutdown();
-		ImGui::DestroyContext();
+#ifdef USE_IMGUI
+		ImGuiManager::Finalize();
 #endif
 		// XAudio2を先に解放
 		Audio::Finalize();
